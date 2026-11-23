@@ -9,6 +9,7 @@ import { requestBuilders } from '../../request-builders'
 
 import { IntegrityLinkListResponse } from '../../models/integrity-link-list-response'
 import { IntegrityLinkSortField } from '../../models/integrity-link-sort-field'
+import { LastRunStatus } from '../../models/last-run-status'
 import { PublicAccess } from '../../models/public-access'
 import { RecurrencePreset } from '../../models/recurrence-preset'
 import { SortOrder } from '../../models/sort-order'
@@ -50,6 +51,11 @@ export interface ListIntegrityLinksIngestionIntegrityLinksGet$Params {
   reference?: Array<boolean> | null
 
   /**
+   * Filter by outcome of the last finished ingestion run
+   */
+  last_run_status?: Array<LastRunStatus> | null
+
+  /**
    * Column to sort by
    */
   sort_by?: IntegrityLinkSortField
@@ -79,6 +85,7 @@ export function listIntegrityLinksIngestionIntegrityLinksGet(
     rb.query('access', params.access, {})
     rb.query('recurrence', params.recurrence, {})
     rb.query('reference', params.reference, {})
+    rb.query('last_run_status', params.last_run_status, {})
     rb.query('sort_by', params.sort_by, {})
     rb.query('sort_order', params.sort_order, {})
   }
