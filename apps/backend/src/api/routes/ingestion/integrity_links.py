@@ -29,6 +29,7 @@ from src.models.data_import import (
     IntegrityLinkSortField,
     JoinableColumn,
     JoinableTable,
+    LastRunStatus,
     PublicAccess,
     SortOrder,
 )
@@ -168,7 +169,7 @@ def _order_by(sort_by: IntegrityLinkSortField, sort_order: SortOrder) -> list[An
     description="List integrity links with role-based filtering. "
     "Normal users see only their own links, administrators see all links. "
     "Supports filtering by title search, organization, owner, public access level, "
-    "recurrence preset and reference dataset flag "
+    "recurrence preset, reference dataset flag and last run status "
     "(AND across filters, OR within a filter's multiple values), "
     "sorted by title or creation date.",
 )
@@ -196,6 +197,10 @@ def list_integrity_links(
     reference: Annotated[
         list[bool] | None, Query(description="Filter by reference dataset flag")
     ] = None,
+    last_run_status: Annotated[
+        list[LastRunStatus] | None,
+        Query(description="Filter by outcome of the last finished ingestion run"),
+    ] = None,
     sort_by: Annotated[
         IntegrityLinkSortField, Query(description="Column to sort by")
     ] = IntegrityLinkSortField.CREATED_AT,
@@ -219,6 +224,7 @@ def list_integrity_links(
         access: Public access levels to include (OR'd together)
         recurrence: Recurrence presets to include (OR'd together)
         reference: Reference dataset flags to include (OR'd together)
+        last_run_status: Outcomes of the last finished ingestion run to include (OR'd together)
         sort_by: Column to sort by (title is case-insensitive)
         sort_order: Sort direction
 
@@ -258,6 +264,8 @@ def list_integrity_links(
         query = query.where(or_(*conditions))
     if reference:
         query = query.where(col(IntegrityLink.is_reference_dataset).in_(reference))
+    if last_run_status:
+        query = query.where(col(IntegrityLink.last_run_status).in_(last_run_status))
 
     base_query = query.order_by(*_order_by(sort_by, sort_order))
 
