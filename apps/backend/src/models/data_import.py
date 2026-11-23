@@ -55,6 +55,13 @@ class SortOrder(str, Enum):
     DESC = "desc"
 
 
+class LastRunStatus(str, Enum):
+    """Outcome of the last finished ingestion run of a dataset."""
+
+    FAILED = "failed"
+    SUCCESS = "success"
+
+
 class FileType(str, Enum):
     """Supported file types"""
 
