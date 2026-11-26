@@ -37,6 +37,7 @@ class DatasetDeletionService:
         session: Session,
         delete_layer: bool = True,
         delete_metadata: bool = True,
+        delete_link: bool = True,
     ) -> None:
         """Delete a dataset and all associated resources.
 
@@ -57,6 +58,7 @@ class DatasetDeletionService:
             session: Datafeeder database session for deleting the IntegrityLink row
             delete_layer: Also delete the published data: GeoServer layer and final table
             delete_metadata: Also delete the GeoNetwork record
+            delete_link: Also delete the IntegrityLink (steps 6 and 7), else only its data
 
         Raises:
             Exception: If Airflow DAG deletion fails (other cleanup is skipped)
@@ -158,6 +160,9 @@ class DatasetDeletionService:
                     f"Failed to purge Airflow run history for IntegrityLink {integrity_link.id}: {e}",
                     exc_info=True,
                 )
+
+        if not delete_link:
+            return
 
         # Step 6: Delete IntegrityLink from DB (ON DELETE CASCADE removes IntegrityLinkRule rows)
         integrity_link_id = integrity_link.id
