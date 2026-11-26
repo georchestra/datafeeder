@@ -6,6 +6,11 @@ export interface CreateDirectAccessDatasetRequest {
    * Key of a direct_access SOURCE_DATABASES entry
    */
   db_key: string
+
+  /**
+   * Dataset switched to direct access: its copied data is replaced by the table, keeping its link, record and rules
+   */
+  integrity_link_id?: string | null
   schema_name: string
   table_name: string
   title?: string | null
