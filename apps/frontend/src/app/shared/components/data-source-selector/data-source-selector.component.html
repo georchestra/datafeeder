@@ -81,6 +81,7 @@
   [sourceDatabases]="sourceDatabases()"
   [sourceSchemas]="sourceSchemas()"
   [initialValue]="initialDatabaseSource()"
+  [defaultTitle]="defaultDbTitle()"
   (dbDataChanged)="handleDbDataChange($event)"
 />
 } @if (form.controls.source.controls.file.value ||

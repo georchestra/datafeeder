@@ -100,6 +100,8 @@ export class DataSourceSelectorComponent {
   sourceDatabases = input<SourceDatabaseSummary[] | null>(null)
   sourceSchemas = input<SourceSchema[]>([])
   initialDatabaseSource = input<DbData | null>(null)
+  // Title of the dataset switched to direct access
+  defaultDbTitle = input('')
   initialApiSource = input<{
     url: string
     layerName: string
