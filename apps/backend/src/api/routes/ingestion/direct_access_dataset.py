@@ -11,6 +11,7 @@ from src.api.deps import (
     DatafeederSessionDep,
     GeorchestraContextDep,
     GeoServerServiceDep,
+    GroupIdsDep,
     MetadataServiceDep,
 )
 from src.api.routes.ingestion.integrity_link_admin import (
@@ -19,6 +20,7 @@ from src.api.routes.ingestion.integrity_link_admin import (
 from src.core.config import DirectAccessSourceDatabase, get_settings
 from src.core.db import get_source_engine
 from src.core.logging import get_logger
+from src.core.security import AccessLevel, load_authorized_integrity_link
 from src.models.data_import import ImportType, IntegrityLinkResponse
 from src.models.integrity_link import IntegrityLink
 from src.services.dataset_deletion_service import DatasetDeletionService
@@ -89,15 +91,22 @@ async def create_direct_access_dataset(
     request: CreateDirectAccessDatasetRequest,
     session: DatafeederSessionDep,
     geo_ctx: GeorchestraContextDep,
+    group_ids: GroupIdsDep,
     geoserver_service: GeoServerServiceDep,
     metadata_service: MetadataServiceDep,
     console_service: ConsoleServiceDep,
 ) -> IntegrityLinkResponse:
     existing = None
     if request.integrity_link_id:
-        existing = session.get(IntegrityLink, request.integrity_link_id)
-        if existing is None:
-            raise HTTPException(status_code=404, detail="IntegrityLink not found")
+        existing, _ = load_authorized_integrity_link(
+            str(request.integrity_link_id), AccessLevel.OWNER_ONLY, geo_ctx, session, group_ids
+        )
+        # A direct access dataset without layer is a switch that failed at publication
+        if existing.data_id and existing.source_import_type in (
+            ImportType.PREFILLED,
+            ImportType.DIRECT_ACCESS,
+        ):
+            raise HTTPException(status_code=422, detail="Dataset without copied data")
     # Deleted before publication: does not take the name of the table
     old_layer = existing.final_table_name if existing else None
 

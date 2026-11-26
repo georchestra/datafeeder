@@ -111,6 +111,7 @@ async def _create(
             request or _request(),
             session,
             _ctx(roles if roles is not None else {"PATRIMOINE_EDITOR"}),
+            [],
             geoserver,
             metadata,
             _console(),
