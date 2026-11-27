@@ -5,22 +5,18 @@ on:
   push:
     branches:
       - main
+  # On a PR, only when it carries the e2e label: when the label is added, then on
+  # each push while it is there.
   pull_request:
-    paths:
-      - "e2e-tests/**"
-      - ".github/workflows/e2e-tests.yml"
-      # The airflow job runs the DAGs from the repo and builds the airflow image
-      - "apps/elt/**"
-      - "docker/Dockerfile.airflow"
-      - "docker/compose.airflow.yaml"
-    types: [labeled]
-
+    types: [labeled, opened, synchronize, reopened]
 
 permissions:
   contents: read
 
+# Adding another label to a PR triggers a run that is skipped: give it its own group
+# so that it does not cancel the e2e run in progress.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'e2e' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -28,7 +24,10 @@ env:
 
 jobs:
   e2e:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.action == 'labeled' && github.event.label.name == 'e2e')
+      || (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'e2e'))
     runs-on: ubuntu-latest
     name: E2E tests (${{ matrix.executor }} executor)
     timeout-minutes: 90
