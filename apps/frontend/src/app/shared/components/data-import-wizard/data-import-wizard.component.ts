@@ -84,6 +84,7 @@ import { DatasetPreviewMapComponent } from '../dataset-preview-map/dataset-previ
 import { UiAlertBoxComponent } from '../ui-alert-box/ui-alert-box.component'
 import { TechnicalInfoButtonComponent } from '../technical-info-button/technical-info-button.component'
 import { IntegrityLinkStore } from '../../../core/stores/integrity-link.store'
+import { SettingsService } from '../../../core/settings/settings.service'
 import { SourceDatabaseStore } from '../../../core/stores/source-database.store'
 import { FooterService } from '../../../core/layout/footer.service'
 
@@ -160,6 +161,7 @@ export class DataImportWizardComponent {
   private route = inject(ActivatedRoute)
   private footerService = inject(FooterService)
   private destroyRef = inject(DestroyRef)
+  private settingsService = inject(SettingsService)
 
   readonly footerTpl = viewChild<TemplateRef<unknown>>('footerTpl')
   readonly titleConfig = viewChild<DatasetTitleComponent>('titleConfig')
