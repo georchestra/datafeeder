@@ -8,6 +8,7 @@
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 AI_ENABLED=false
+AI_ENABLE_FIELD_STATS=true  # to have valuable statistical extracts of data samples
 AI_PROVIDER=openrouter
 AI_MODEL=mistralai/mistral-small-2603
 AI_API_KEY=any_key
