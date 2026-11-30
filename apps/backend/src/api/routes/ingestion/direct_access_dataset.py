@@ -107,7 +107,8 @@ async def create_direct_access_dataset(
             ImportType.DIRECT_ACCESS,
         ):
             raise HTTPException(status_code=422, detail="Dataset without copied data")
-    # Deleted before publication: does not take the name of the table
+    # A processed dataset keeps the name of its layer, deleted before publication,
+    # so that its service URLs and record links stay the same
     old_layer = existing.final_table_name if existing else None
 
     db = _get_direct_access_database(request.db_key, geo_ctx)
@@ -149,7 +150,7 @@ async def create_direct_access_dataset(
         raise HTTPException(status_code=409, detail="i18nerror.directAccess.tableAlreadyPublished")
 
     # Layer names are unique per workspace: another store may already publish this name
-    if table != old_layer and geoserver_service.workspace_layer_exists(workspace_name, table):
+    if not old_layer and geoserver_service.workspace_layer_exists(workspace_name, table):
         logger.info("Layer '%s' already exists in workspace '%s'", table, workspace_name)
         raise HTTPException(status_code=409, detail="i18nerror.directAccess.layerNameTaken")
 
@@ -189,9 +190,6 @@ async def create_direct_access_dataset(
         # The copied data is gone: the switch is kept even if the publication fails, to be retried
         session.commit()
 
-    layer_urls = geoserver_service.build_layer_urls_for_metadata(
-        workspace_name=workspace_name, table_name=table, is_geographic=extent.is_geographic
-    )
     new_record = not integrity_link.metadata_id
     try:
         if new_record:
@@ -200,7 +198,11 @@ async def create_direct_access_dataset(
                 console_service,
                 integrity_link,
                 geo_ctx,
-                layer_urls,
+                geoserver_service.build_layer_urls_for_metadata(
+                    workspace_name=workspace_name,
+                    table_name=table,
+                    is_geographic=extent.is_geographic,
+                ),
             )
     except Exception as e:
         logger.error(
@@ -222,6 +224,7 @@ async def create_direct_access_dataset(
             datastore_name=direct_access_datastore_name(request.db_key, schema),
             pg_schema=schema,
             jndi_reference=db.jndi_reference,
+            layer_name=old_layer,
         )
     except Exception as e:
         logger.error(
@@ -240,15 +243,6 @@ async def create_direct_access_dataset(
 
     if existing is not None:
         _sync_data_sharing_safe(session, integrity_link, geoserver_service, console_service)
-    if old_layer and integrity_link.metadata_id:
-        try:
-            metadata_service.read_schema_from_gn(
-                integrity_link.metadata_id
-            ).replace_layer_online_resources(
-                f"{workspace_name}:{old_layer}", layer_urls
-            ).upload_to_gn()
-        except Exception as e:
-            logger.warning("Failed to update the layer links of %s: %s", integrity_link.id, e)
 
     logger.info(
         "%s direct access dataset %s: %s published as %s",
