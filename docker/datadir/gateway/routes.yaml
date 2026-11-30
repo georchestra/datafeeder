@@ -56,7 +56,7 @@ georchestra.gateway.services:
   backend.target: http://host.docker.internal:8000/
 #  frontend.target: http://datafeeder-frontend:8080/
   frontend.target: http://host.docker.internal:4200/
-  airflow.target: http://airflow-apiserver:8081/airflow
+  airflow.target: http://airflow:8081/airflow
   # airflow.target: http://localhost:8081/airflow
   console.target: http://console:8080/
   geoserver.target: http://${GEOSERVER_HOST:geoserver}:8080/
