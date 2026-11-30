@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 from lxml import etree
@@ -23,7 +23,7 @@ class TestUpdateRevisionDate191153:
 
     def test_insert_when_absent(self) -> None:
         root = etree.fromstring(SAMPLE_19115_3_NO_REVISION)
-        rev_date = datetime(2025, 3, 15, 14, 30, 0, tzinfo=timezone.utc)
+        rev_date = datetime(2025, 3, 15, 14, 30, 0, tzinfo=UTC)
         schema = Iso19115_3Schema(root, MagicMock())
         schema.update_revision_date(rev_date)
 
@@ -49,7 +49,7 @@ class TestUpdateRevisionDate191153:
     def test_replace_gco_date_with_datetime(self) -> None:
         """Existing gco:Date revision is replaced with gco:DateTime."""
         root = etree.fromstring(SAMPLE_19115_3_WITH_REVISION)
-        rev_date = datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+        rev_date = datetime(2025, 12, 31, 23, 59, 59, tzinfo=UTC)
         Iso19115_3Schema(root, MagicMock()).update_revision_date(rev_date)
 
         dt_nodes = root.xpath(CITATION_REVISION_XPATH_191153, namespaces=NS_19115_3)
@@ -68,7 +68,7 @@ class TestUpdateRevisionDate191153:
     def test_replace_existing_datetime(self) -> None:
         """Existing gco:DateTime revision is updated in place."""
         root = etree.fromstring(SAMPLE_19115_3_WITH_REVISION_DATETIME)
-        rev_date = datetime(2025, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+        rev_date = datetime(2025, 12, 31, 23, 59, 59, tzinfo=UTC)
         Iso19115_3Schema(root, MagicMock()).update_revision_date(rev_date)
 
         dt_nodes = root.xpath(CITATION_REVISION_XPATH_191153, namespaces=NS_19115_3)

@@ -1,7 +1,7 @@
 """Tests for database source type in staging endpoints."""
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -292,7 +292,7 @@ class TestDagSuccessCallbackDeleteGuard:
         mock_integrity_link = MagicMock()
         mock_integrity_link.source_url = "db://geo/rivers"
         mock_integrity_link.source_import_type = ImportType.DATABASE
-        mock_integrity_link.created_at = datetime.now(timezone.utc)
+        mock_integrity_link.created_at = datetime.now(UTC)
 
         mock_session = MagicMock()
         mock_session.get.return_value = mock_integrity_link
@@ -307,7 +307,7 @@ class TestDagSuccessCallbackDeleteGuard:
         mock_integrity_link = MagicMock()
         mock_integrity_link.source_url = "/tmp/somefile.csv"
         mock_integrity_link.source_import_type = ImportType.FILE
-        mock_integrity_link.created_at = datetime.now(timezone.utc)
+        mock_integrity_link.created_at = datetime.now(UTC)
 
         mock_session = MagicMock()
         mock_session.get.return_value = mock_integrity_link

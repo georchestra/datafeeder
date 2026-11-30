@@ -28,14 +28,14 @@ from src.core.run_ids import (
 logger = get_logger()
 
 __all__ = [
-    "get_airflow_api_client",
-    "get_dag_run_api",
-    "get_dag_api",
-    "get_event_log_api",
-    "get_task_instance_api",
     "cancel_dataset_runs",
     "cancel_scheduled_runs",
     "delete_dag",
+    "get_airflow_api_client",
+    "get_dag_api",
+    "get_dag_run_api",
+    "get_event_log_api",
+    "get_task_instance_api",
     "purge_dataset_dag_runs",
     "remove_ingestion_dag",
 ]

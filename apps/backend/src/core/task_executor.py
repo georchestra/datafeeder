@@ -85,7 +85,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             TaskRunInfo with task details
         """
-        pass
 
     @abstractmethod
     def trigger_process_task(
@@ -99,6 +98,7 @@ class BaseTaskExecutor(ABC):
         last_retrieval_timestamp: datetime | None = None,
         target_schema: str = DEFAULT_DATA_SCHEMA,
         source: ProcessSource | None = None,
+        generate_metadata_with_ai: bool = False,
         join_target: JoinTarget | None = None,
     ) -> TaskRunInfo:
         """
@@ -113,12 +113,12 @@ class BaseTaskExecutor(ABC):
             failure_callback_url: URL to call on failure
             target_schema: PostgreSQL schema for the final table
             source: Source to re-ingest from, instead of an existing staging table
+            generate_metadata_with_ai: Whether AI metadata generation was requested
             join_target: Table joined by integrity_transformation.join, resolved by the caller
 
         Returns:
             TaskRunInfo with task details
         """
-        pass
 
     @abstractmethod
     def get_task_status(self, task_id: str, run_id: str) -> TaskRunInfo:
@@ -132,7 +132,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             TaskRunInfo with current task status
         """
-        pass
 
     @abstractmethod
     def get_task_logs(self, task_id: str, run_id: str) -> str:
@@ -146,7 +145,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             Task logs as string
         """
-        pass
 
     @abstractmethod
     def get_task_note(self, task_id: str, run_id: str) -> str | None:
@@ -160,4 +158,3 @@ class BaseTaskExecutor(ABC):
         Returns:
             Note string if present, None otherwise
         """
-        pass

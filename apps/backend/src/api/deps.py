@@ -24,12 +24,12 @@ logger = get_logger()
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/login/access-token")
 
 
-def get_datafeeder_db() -> Generator[Session, None, None]:
+def get_datafeeder_db() -> Generator[Session]:
     with Session(datafeeder_engine) as session:
         yield session
 
 
-def get_data_db() -> Generator[Session, None, None]:
+def get_data_db() -> Generator[Session]:
     with Session(data_engine) as session:
         yield session
 

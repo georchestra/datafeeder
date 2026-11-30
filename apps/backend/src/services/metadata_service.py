@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from ai.metadata_generator_models import AttributeInfo, TemporalExtent
@@ -117,8 +117,8 @@ class MetadataService:
             etree.SubElement(metadata_party, "email").text = user_email
 
         # Dates
-        created_at = integrity_link.created_at or datetime.now(timezone.utc)
-        last_retrieval = integrity_link.last_retrieval_timestamp or datetime.now(timezone.utc)
+        created_at = integrity_link.created_at or datetime.now(UTC)
+        last_retrieval = integrity_link.last_retrieval_timestamp or datetime.now(UTC)
 
         etree.SubElement(props, "creationDate").text = created_at.strftime("%Y-%m-%dT%H:%M:%SZ")
         etree.SubElement(props, "metadataPublicationDate").text = last_retrieval.strftime(
