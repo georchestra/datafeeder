@@ -165,6 +165,7 @@ RUN groupadd --gid ${GID} georchestra_user && \
 
 COPY pyproject.toml uv.lock ./
 COPY libs/data_manipulation ./libs/data_manipulation
+COPY libs/ai ./libs/ai
 COPY apps/backend ./apps/backend
 
 # chown in the same layer as the sync, so the venv isn't stored twice.
