@@ -18,7 +18,6 @@ from data_manipulation import (
     read_transformed_preview,
 )
 from data_manipulation.constants import DEFAULT_GEOMETRY_COLUMN
-from data_manipulation.extract import get_sample
 from data_manipulation.transformation.sql_transform import ensure_cast_helpers
 from geonetwork import GnApi  # type: ignore[import-untyped]
 from geonetwork.gn_session import Credentials  # type: ignore[import-untyped]
@@ -29,6 +28,7 @@ from src.core.config import Settings, get_data_schema, get_staging_schema
 from src.core.db import data_engine
 from src.core.logging import get_logger
 from src.models.integrity_link import IntegrityLink
+from src.services.extract import get_sample
 from src.services.metadata_service import MetadataService
 
 logger = get_logger()

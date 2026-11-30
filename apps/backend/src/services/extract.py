@@ -3,7 +3,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from data_manipulation.ingestion import get_table_from_name
+from data_manipulation.models import IntegrityTransformation
+from data_manipulation.transformation.filter_sql import build_sql_column_ops
 from sqlalchemy import Column, ColumnElement, desc, func, select
+
 from src.core.config import get_data_schema, get_staging_schema
 from src.core.db import data_engine
 
@@ -12,10 +16,6 @@ from src.core.db import data_engine
 # from data_manipulation.validators import validate_schema_name, validate_table_name
 from src.core.logging import get_logger
 from src.models.integrity_link import IntegrityLink
-
-from data_manipulation.ingestion import get_table_from_name
-from data_manipulation.models import IntegrityTransformation
-from data_manipulation.transformation.filter_sql import build_sql_column_ops
 
 NUMERIC_TYPES = [int, float, Decimal]
 DATE_TYPES = [date, datetime]
