@@ -1,7 +1,7 @@
 """widen integrity_link.source_import_type for the direct_access import type
 
 Revision ID: 524cf70dcaeb
-Revises: 311bbeb94ed3
+Revises: a1b2c3d4e5f6
 Create Date: 2026-11-02
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "524cf70dcaeb"
-down_revision: str | None = "311bbeb94ed3"
+down_revision: str | None = "a1b2c3d4e5f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
