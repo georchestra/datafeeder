@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Poll the airflow-worker container's cgroup memory usage and print it live.
+# Poll the airflow container's cgroup memory usage and print it live.
 #
 # Usage:
 #   ./watch-worker-mem.sh [container] [interval_seconds]
 #
 # Defaults:
-#   container        datafeeder-airflow-worker-1
+#   container        datafeeder-airflow-1
 #   interval_seconds 0.5
 #
 # Start this before triggering an Airflow DAG run, let it run for the
@@ -18,7 +18,7 @@
 
 set -euo pipefail
 
-CONTAINER="${1:-datafeeder-airflow-worker-1}"
+CONTAINER="${1:-datafeeder-airflow-1}"
 INTERVAL="${2:-2}"
 
 if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" >/dev/null 2>&1; then

@@ -1,6 +1,6 @@
 # Developing without Airflow: the local task executor
 
-Running the full Airflow stack (redis, api-server, scheduler, dag-processor, worker, triggerer) is not always
+Running Airflow (a standalone container: api-server, scheduler, dag-processor, triggerer) is not always
 necessary to work on the datafeeder: staging and process are, in the end, plain Python calls into
 `libs/data_manipulation/`. The `LOCAL` task executor runs that logic directly inside the backend process, so a
 dev loop can be just `make up-no-airflow`, `make run-backend`, `npm start` — no Airflow containers involved.

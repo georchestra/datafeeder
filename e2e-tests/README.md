@@ -61,8 +61,8 @@ uv run playwright codegen http://localhost:8080
 
 ## Worker memory
 
-Watch the airflow-worker container's memory usage while a test run triggers an import:
+Watch the airflow container's memory usage while a test run triggers an import:
 
 ```bash
-./watch-worker-mem.sh [container] [interval_seconds]  # defaults: datafeeder-airflow-worker-1, 2
+./watch-worker-mem.sh [container] [interval_seconds]  # defaults: datafeeder-airflow-1, 2
 ```
