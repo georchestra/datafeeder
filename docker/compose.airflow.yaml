@@ -95,12 +95,6 @@ x-airflow-common:
   volumes:
     - ../apps/elt/dags:/opt/airflow/dags
     - ../libs/data_manipulation/src/data_manipulation:/opt/airflow/dags/data_manipulation
-    # Task logs, to uncomment to read them from the host. Create apps/elt/logs first
-    # (`mkdir -p apps/elt/logs`): otherwise Docker creates it owned by root and Airflow
-    # cannot write into it.
-    # - ../apps/elt/logs:/opt/airflow/logs
-#    - ./datadir/datafeeder/airflow/config:/opt/airflow/config
-#    - ./datadir/datafeeder/airflow/plugins:/opt/airflow/plugins
     - ./datadir/datafeeder/airflow/files:/opt/airflow/files
     - /tmp/:/tmp:rw
   user: "${AIRFLOW_UID:-50000}:0"
