@@ -88,7 +88,7 @@
       >
         <button
           type="button"
-          class="group/sort flex h-full w-full items-center gap-1 rounded-t px-2 hover:bg-gray-100"
+          class="group flex h-full w-full items-center gap-1 rounded-t px-2 hover:bg-gray-100"
           data-test="sort-title"
           (click)="sortOn('title')"
         >
@@ -103,7 +103,7 @@
           <!-- hint of the first click direction, shown on hover/focus -->
           <ng-icon
             [name]="firstSortIcon('title')"
-            class="shrink-0 opacity-0 group-hover/sort:opacity-40 group-focus-visible/sort:opacity-40"
+            class="shrink-0 opacity-0 group-hover:opacity-40 group-focus-visible:opacity-40"
             aria-hidden="true"
             data-test="sort-icon-hint"
           ></ng-icon>
@@ -131,7 +131,7 @@
       >
         <button
           type="button"
-          class="group/sort flex h-full w-full items-center gap-1 rounded-t px-2 hover:bg-gray-100"
+          class="group flex h-full w-full items-center gap-1 rounded-t px-2 hover:bg-gray-100"
           data-test="sort-created-at"
           (click)="sortOn('created_at')"
         >
@@ -146,7 +146,7 @@
           <!-- hint of the first click direction, shown on hover/focus -->
           <ng-icon
             [name]="firstSortIcon('created_at')"
-            class="shrink-0 opacity-0 group-hover/sort:opacity-40 group-focus-visible/sort:opacity-40"
+            class="shrink-0 opacity-0 group-hover:opacity-40 group-focus-visible:opacity-40"
             aria-hidden="true"
             data-test="sort-icon-hint"
           ></ng-icon>
@@ -170,6 +170,7 @@
             ? 'group relative flex rounded-md bg-beige h-[34px] items-center transition-colors opacity-60 cursor-default'
             : 'group relative flex rounded-md bg-beige h-[34px] items-center transition-colors hover:bg-gray-100 cursor-pointer'
         "
+        data-test="integrity-link-row"
         [attr.role]="isReadOnly(link) ? null : 'button'"
         [attr.tabindex]="isReadOnly(link) ? null : 0"
         (click)="onRowClick(link)"
