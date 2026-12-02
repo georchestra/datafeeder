@@ -120,12 +120,17 @@ describe('MetadataComponent', () => {
   })
 
   describe('Initialization & Configuration', () => {
-    it('should customize configuration on init (ngOnInit)', () => {
+    it('should keep the feature catalog and annexes sections in the resources page', () => {
       fixture.detectChanges()
 
       expect(mockEditorFacade.setConfiguration).toHaveBeenCalled()
       const callArgs = mockEditorFacade.setConfiguration.mock.calls[0][0]
-      expect(callArgs.pages[1].sections.length).toBe(1)
+      expect(
+        callArgs.pages[1].sections.map((section: any) => section.labelKey)
+      ).toEqual([
+        'editor.record.form.section.featureCatalog.label',
+        'editor.record.form.section.annexes.label'
+      ])
     })
 
     it('should not mutate DEFAULT_CONFIGURATION across multiple inits', () => {
@@ -146,8 +151,7 @@ describe('MetadataComponent', () => {
 
       const secondCallConfig =
         mockEditorFacade.setConfiguration.mock.calls[1][0]
-      expect(secondCallConfig.pages[1].sections.length).toBe(1)
-      expect(secondCallConfig.pages[1].sections[0]).toBeDefined()
+      expect(secondCallConfig.pages[1].sections.length).toBe(2)
     })
 
     const referenceField = (config: any) =>

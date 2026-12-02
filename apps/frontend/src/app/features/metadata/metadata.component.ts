@@ -54,6 +54,11 @@ import { IntlinkNavService } from '../../core/layout/intlink-nav.service'
 import { MetadataSaveService } from '../../core/layout/metadata-save.service'
 import { marker } from '@biesbjerg/ngx-translate-extract-marker'
 
+const RESOURCES_SECTIONS: (string | undefined)[] = [
+  'editor.record.form.section.featureCatalog.label',
+  'editor.record.form.section.annexes.label'
+]
+
 marker('metadata.processing.queued')
 marker('metadata.processing.running')
 marker('footer.previous')
@@ -172,12 +177,14 @@ export class MetadataComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Keep only the ANNEXES_SECTION in the resources page
+    // The associated resources section is left out: datafeeder manages the online resources itself
     const resourcesPage = DEFAULT_CONFIGURATION.pages[1]
     const pages = [...DEFAULT_CONFIGURATION.pages]
     pages[1] = {
       ...resourcesPage,
-      sections: resourcesPage.sections.slice(1, 2)
+      sections: resourcesPage.sections.filter((section) =>
+        RESOURCES_SECTIONS.includes(section.labelKey)
+      )
     }
     // A dataset without data cannot be a reference dataset (it has nothing to join)
     if (this.store.isEmptyDataset()) {
