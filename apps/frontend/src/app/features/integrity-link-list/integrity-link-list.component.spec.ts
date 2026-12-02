@@ -1506,6 +1506,24 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.sortIcon('created_at')).toBe('matExpandMore')
     })
 
+    it('should keep the header visible while the sorted list is loading', async () => {
+      const fixture = TestBed.createComponent(IntegrityLinkListComponent)
+      const component = fixture.componentInstance
+      await flushInitialLoad()
+      fixture.detectChanges()
+
+      await clickHeader(fixture, 'sort-title')
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      fixture.detectChanges()
+      expect(component.loading()).toBe(true)
+      expect(
+        fixture.nativeElement.querySelector('[data-test="sort-title"]')
+      ).not.toBeNull()
+      expect(headerIcon(fixture, 'sort-title')).not.toBeNull()
+
+      await expectReload('title', 'asc')
+    })
+
     it('should not count sorting as an active filter', async () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
       const component = fixture.componentInstance
