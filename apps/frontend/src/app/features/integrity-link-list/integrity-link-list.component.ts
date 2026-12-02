@@ -356,7 +356,16 @@ export class IntegrityLinkListComponent {
 
   sortIcon(field: IntegrityLinkSortField): string | null {
     if (this.sortBy() !== field) return null
-    return this.sortOrder() === 'asc' ? 'matExpandLess' : 'matExpandMore'
+    return this.sortOrderIcon(this.sortOrder())
+  }
+
+  // Direction the first click on an unsorted column will apply, hinted on hover.
+  firstSortIcon(field: IntegrityLinkSortField): string {
+    return this.sortOrderIcon(FIRST_SORT_ORDER[field])
+  }
+
+  private sortOrderIcon(order: SortOrder | null): string {
+    return order === 'asc' ? 'matExpandLess' : 'matExpandMore'
   }
 
   ariaSort(field: IntegrityLinkSortField): string {

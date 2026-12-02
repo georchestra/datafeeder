@@ -86,13 +86,25 @@
       >
         <button
           type="button"
-          class="-mx-1 flex items-center gap-1 rounded px-1 hover:bg-gray-100"
+          class="group/sort -mx-1 flex items-center gap-1 rounded px-1 hover:bg-gray-100"
           data-test="sort-title"
           (click)="sortOn('title')"
         >
           {{ 'integrityLinks.title' | translate }}
           @if (sortIcon('title'); as icon) {
-          <ng-icon [name]="icon" class="shrink-0 opacity-40"></ng-icon>
+          <ng-icon
+            [name]="icon"
+            class="shrink-0 opacity-40"
+            data-test="sort-icon"
+          ></ng-icon>
+          } @else {
+          <!-- hint of the first click direction, shown on hover/focus -->
+          <ng-icon
+            [name]="firstSortIcon('title')"
+            class="shrink-0 opacity-0 group-hover/sort:opacity-40 group-focus-visible/sort:opacity-40"
+            aria-hidden="true"
+            data-test="sort-icon-hint"
+          ></ng-icon>
           }
         </button>
       </div>
@@ -117,13 +129,25 @@
       >
         <button
           type="button"
-          class="-mx-1 flex items-center gap-1 rounded px-1 hover:bg-gray-100"
+          class="group/sort -mx-1 flex items-center gap-1 rounded px-1 hover:bg-gray-100"
           data-test="sort-created-at"
           (click)="sortOn('created_at')"
         >
           {{ 'integrityLinks.creation' | translate }}
           @if (sortIcon('created_at'); as icon) {
-          <ng-icon [name]="icon" class="shrink-0 opacity-40"></ng-icon>
+          <ng-icon
+            [name]="icon"
+            class="shrink-0 opacity-40"
+            data-test="sort-icon"
+          ></ng-icon>
+          } @else {
+          <!-- hint of the first click direction, shown on hover/focus -->
+          <ng-icon
+            [name]="firstSortIcon('created_at')"
+            class="shrink-0 opacity-0 group-hover/sort:opacity-40 group-focus-visible/sort:opacity-40"
+            aria-hidden="true"
+            data-test="sort-icon-hint"
+          ></ng-icon>
           }
         </button>
       </div>

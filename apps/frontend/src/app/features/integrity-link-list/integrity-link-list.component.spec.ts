@@ -1438,7 +1438,9 @@ describe('IntegrityLinkListComponent', () => {
       fixture: ComponentFixture<IntegrityLinkListComponent>,
       dataTest: string
     ): Element | null =>
-      fixture.nativeElement.querySelector(`[data-test="${dataTest}"] ng-icon`)
+      fixture.nativeElement.querySelector(
+        `[data-test="${dataTest}"] [data-test="sort-icon"]`
+      )
 
     it('should apply no column sort and show no sort icon by default', async () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
@@ -1449,6 +1451,32 @@ describe('IntegrityLinkListComponent', () => {
       expect(headerIcon(fixture, 'sort-created-at')).toBeNull()
       expect(fixture.componentInstance.ariaSort('title')).toBe('none')
       expect(fixture.componentInstance.ariaSort('created_at')).toBe('none')
+    })
+
+    it('should hint the first click direction on unsorted columns only', async () => {
+      const fixture = TestBed.createComponent(IntegrityLinkListComponent)
+      await flushInitialLoad()
+      fixture.detectChanges()
+
+      const hint = (dataTest: string): Element | null =>
+        fixture.nativeElement.querySelector(
+          `[data-test="${dataTest}"] [data-test="sort-icon-hint"]`
+        )
+      expect(fixture.componentInstance.firstSortIcon('title')).toBe(
+        'matExpandLess'
+      )
+      expect(fixture.componentInstance.firstSortIcon('created_at')).toBe(
+        'matExpandMore'
+      )
+      expect(hint('sort-title')).not.toBeNull()
+      expect(hint('sort-created-at')).not.toBeNull()
+
+      await clickHeader(fixture, 'sort-title')
+      await expectReload('title', 'asc')
+      fixture.detectChanges()
+      expect(hint('sort-title')).toBeNull()
+      expect(headerIcon(fixture, 'sort-title')).not.toBeNull()
+      expect(hint('sort-created-at')).not.toBeNull()
     })
 
     it('should cycle title through A to Z, Z to A, then back to the default order', async () => {
