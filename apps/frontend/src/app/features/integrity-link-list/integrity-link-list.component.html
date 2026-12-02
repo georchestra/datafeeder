@@ -77,14 +77,8 @@
       </div>
     </div>
 
-    @if (loading()) {
-    <p class="text-gray-2">{{ 'common.loading' | translate }}</p>
-    } @else if (integrityLinks().length === 0 && !hasActiveFilters()) {
-    <p class="text-gray-2">{{ 'integrityLinks.emptyList' | translate }}</p>
-    } @else if (integrityLinks().length === 0 && hasActiveFilters()) {
-    <p class="text-gray-2">{{ 'integrityLinks.noResults' | translate }}</p>
-    } @else {
-    <!-- Header -->
+    @if (loading() || integrityLinks().length > 0) {
+    <!-- Header: kept out of the loading branch so it does not flicker while sorting -->
     <div class="-mx-7 mb-2 flex border-t border-gray-200 px-7 pt-3">
       <div
         class="flex-1 pl-2 pr-4 text-sm font-semibold text-gray-2"
@@ -134,7 +128,13 @@
         </button>
       </div>
     </div>
-
+    } @if (loading()) {
+    <p class="text-gray-2">{{ 'common.loading' | translate }}</p>
+    } @else if (integrityLinks().length === 0 && !hasActiveFilters()) {
+    <p class="text-gray-2">{{ 'integrityLinks.emptyList' | translate }}</p>
+    } @else if (integrityLinks().length === 0 && hasActiveFilters()) {
+    <p class="text-gray-2">{{ 'integrityLinks.noResults' | translate }}</p>
+    } @else {
     <!-- Rows -->
     <div class="flex flex-col gap-1">
       @for (link of integrityLinks(); track link.id) {
