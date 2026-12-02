@@ -230,7 +230,9 @@ describe('IntegrityLinkListComponent', () => {
       fixture.detectChanges()
 
       const cells = Array.from<HTMLElement>(
-        fixture.nativeElement.querySelectorAll('.group > div:nth-child(2)')
+        fixture.nativeElement.querySelectorAll(
+          '[data-test="integrity-link-row"] > div:nth-child(2)'
+        )
       )
 
       expect(cells.map((el) => el.textContent?.trim())).toEqual([
@@ -265,7 +267,9 @@ describe('IntegrityLinkListComponent', () => {
       fixture.detectChanges()
 
       const rows = Array.from<HTMLElement>(
-        fixture.nativeElement.querySelectorAll('.group')
+        fixture.nativeElement.querySelectorAll(
+          '[data-test="integrity-link-row"]'
+        )
       )
       expect(
         rows.map(
