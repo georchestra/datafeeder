@@ -1,58 +1,70 @@
 # Importing a dataset
 
-Importing a dataset is done in two stages, both tracked on the same record (an *IntegrityLink*, one per dataset):
-**staging** the raw data, then **processing** it into its published form.
+From the dashboard, **Create a dataset with data** opens the import wizard; **Create a dataset without data** creates
+an [empty dataset](#empty-datasets).
 
 ## 1. Choose a source
 
-The import wizard supports the following source types:
+| Source                          | Description                                                                      |
+|---------------------------------|----------------------------------------------------------------------------------|
+| **From a local or remote file** | A file uploaded from your machine, or fetched from an HTTP(S) link (with a login if needed) |
+| **From an FTP**                 | A file fetched from an FTP server (host, port, file path, username, password)    |
+| **From a database**             | A table of one of the source databases configured on the platform                |
+| **Service & OGC API**           | A layer of an OGC service: WFS or OGC API Features                               |
 
-| Source     | Description                                                             |
-|------------|--------------------------------------------------------------------------|
-| **File**   | CSV, GeoPackage, GeoJSON, zipped Shapefile, Parquet or GeoParquet upload |
-| **URL**    | Same file formats, fetched from a remote HTTP(S) URL                     |
-| **FTP**    | Same file formats, fetched from an FTP server                            |
-| **Database** | A table or query read from one of the configured source databases      |
-| **API**    | An OGC service: WFS or OGC API Features                                  |
+Accepted file formats: CSV, GeoJSON, GeoPackage, Parquet, GeoParquet and zipped Shapefile. The recommended maximum size
+is 1 GB, and an upload must be processed within 10 minutes. The geometry of a CSV file is built from two coordinate
+columns (see below): a geometry column in WKT or WKB is not supported yet.
 
-Once submitted, Datafeeder ingests the raw source into a **staging table** in PostgreSQL, with no transformation
-applied yet. This step lets you inspect the actual columns, geometry and data types before deciding how to publish
-them.
+Each source database is shown with its mode, set by the platform:
 
-!!! note "Re-staging"
+- **Copy**: the table is copied into Datafeeder and goes through the steps below like any other source.
+- **Direct access**: the table is published in place, without copy. **Create the dataset** creates the dataset, its
+  metadata record and its GeoServer layer at once, with no transformation step. A table can be published by one dataset
+  only.
 
-    If the staging step needs to be redone (wrong file, source moved, credentials changed), you don't need to start
-    over: editing the source configuration on an existing dataset re-triggers staging without losing the rest of the
-    configuration.
+**Configure the dataset** loads the raw source as is, without any transformation, so you can check its columns,
+geometry and data types before deciding how to publish them.
 
-## 2. Configure the transformation
+## 2. Configure the dataset
 
-Once staged, you configure how the data should be transformed into its final, published form:
+The next page shows the data as a table and, for geographic data, on a map, as it will be published. You can:
 
-- **Column mapping**: rename, drop or retype columns
-- **Projection**: reproject the geometry to a target CRS (the available projections are configured platform-wide)
-- **Filters**: restrict the rows carried over to the final table
+- give the dataset its **title** (3 to 255 characters)
+- rename a column, by editing its header
+- **Remove column**, to leave it out of the published data
+- **Change type**: text, numeric, date or boolean
+- **Filter column**: keep only the rows whose value **contains**, **is exactly** or **starts with** a given text; one
+  filter per column
+- set the **projection** the coordinates are in, when the source doesn't declare it or declares a wrong one; the
+  coordinates are not reprojected
+- build the geometry from two columns, **Longitude X** and **Latitude Y**, for a table without one
+- **Join** a [reference dataset](managing_datasets.md#reference-datasets): pick the reference data, the join key on each
+  side and the columns to add. Rows without a match are kept, with the added columns empty.
 
 ## 3. Publish
 
-Submitting the transformation writes the final table, then:
+**Validate the dataset** writes the published table, then:
 
-- creates the GeoNetwork metadata record for the dataset
+- creates the GeoNetwork metadata record of the dataset
 - publishes the corresponding layer on GeoServer
 
-If anything fails at this stage, the partial final table is dropped so the dataset never ends up in a half-published
-state.
+The [metadata sheet](metadata.md) opens next, and shows the progress until the record is ready.
 
-## Recurring imports
+If the processing fails, the partial table is dropped so the dataset never ends up half-published; the dataset stays
+on the dashboard as **Ingestion to configure**.
 
-A dataset can be configured to automatically re-fetch from its original source and re-run the transformation on a
-schedule (every minute, hour, day, week, month or year). This is useful for sources that change over time, such as
-an OGC service or a periodically updated file at a fixed URL. See [Managing datasets](managing_datasets.md) for how
-to configure and monitor a recurring import.
+## Reconfiguring a dataset
+
+**Reconfigure dataset**, at the bottom of the dataset's pages, opens the import wizard again on an existing dataset:
+change the source or the transformation, then publish again. The metadata record and the authorizations are kept.
+
+Reconfiguring a dataset that has a [recurring refresh](managing_datasets.md#recurring-refresh) turns its schedule off;
+set it again afterwards.
 
 ## Empty datasets
 
-It is also possible to create a dataset with no source at all (**empty dataset**): Datafeeder creates the
-`IntegrityLink` record and a skeleton GeoNetwork metadata record immediately, with no data pipeline involved. This is
-useful to reserve a metadata record ahead of publishing data manually, or for datasets that live entirely on
-GeoServer already.
+A dataset can also be created with no data at all (**Create a dataset without data**): Datafeeder creates the dataset
+and a skeleton GeoNetwork metadata record at once, with no data processing involved. This is useful to reserve a
+metadata record before the data is ready. An empty dataset has no GeoServer layer, so its GeoServer authorizations,
+recurrence and events are not available.

@@ -48,6 +48,7 @@ nav:
         - Managing datasets: user_guide/managing_datasets.md
         - Editing metadata: user_guide/metadata.md
         - Authorizations: user_guide/authorizations.md
+        - Administration: user_guide/administration.md
     - Install guide:
         - Index: technical_guides/index.md
         - technical_guides/presentation.md

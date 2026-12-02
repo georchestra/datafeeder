@@ -1,17 +1,26 @@
 # Authorizations
 
-The **authorizations** step of the dataset editor controls who can access a dataset's metadata record and its
-published layer, independently of each other:
+The **Access rights** page of a dataset controls who can access its metadata record and its published layer,
+independently of each other:
 
-- **GeoNetwork** rules apply to the metadata record.
-- **GeoServer** rules apply to the published data/layer (not available for empty datasets, since they have no
-  layer).
+- **GeoNetwork authorizations** apply to the metadata record, and to the dataset in Datafeeder.
+- **GeoServer authorizations** apply to the published layer. They are not available for an empty dataset, which has no
+  layer.
 
 For each side, you can:
 
-- toggle it between **public** and **restricted** access
-- when restricted, grant **read** or **write** access to specific geOrchestra groups or roles, picked from the same
-  group lists used by GeoNetwork and GeoServer
+- set public access to **Public** or **Restricted**
+- grant **Read** or **Write** to specific groups: organizations listed on GeoNetwork for the metadata, roles listed on
+  GeoServer for the layer
 
-Changes are applied immediately: toggling public/restricted or editing a group's rule calls the backend right away,
-which forwards the change to GeoNetwork or GeoServer respectively.
+Changes apply immediately: each change is sent to GeoNetwork or GeoServer right away.
+
+The GeoNetwork authorizations also decide who sees the dataset in Datafeeder: a group granted **Read** on the metadata
+sees the dataset on the dashboard as **Read only**; a group granted **Write** can edit its [metadata](metadata.md).
+
+Only the dataset's owner and administrators can change its authorizations. A new dataset is not public until its owner
+makes it so; the dashboard shows it as **Not configured** until then.
+
+!!! note "GeoServer global rules"
+
+    Restricting a layer has no effect if GeoServer grants read access to everyone globally (a `*.*.r = *` rule).

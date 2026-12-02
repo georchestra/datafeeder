@@ -16,11 +16,11 @@ A `Makefile` is provided to manage the development environment; `make help` list
 - **URL**: <http://localhost:8080/>
 - **Credentials**: `testadmin/testadmin`
 
-The gateway redirects, by default, to the frontend at <http://localhost:8080/datafeeder/>.
+The gateway redirects, by default, to the frontend at <http://localhost:8080/dataset/>.
 
 ### Frontend
 
-- **Gateway URL**: <http://localhost:8080/datafeeder/>
+- **Gateway URL**: <http://localhost:8080/dataset/>
 
 See the [frontend README](https://github.com/georchestra/datafeeder/blob/main/apps/frontend/README.md) for
 development details.
