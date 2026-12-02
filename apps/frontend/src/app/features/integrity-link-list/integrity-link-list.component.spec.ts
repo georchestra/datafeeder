@@ -131,7 +131,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.loading()).toBe(true)
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       expect(req.request.method).toBe('GET')
 
@@ -155,7 +155,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.loading()).toBe(true)
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [createMockItem('1')],
@@ -173,7 +173,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
 
       req.flush({
@@ -192,7 +192,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
 
       req.flush({
@@ -212,7 +212,7 @@ describe('IntegrityLinkListComponent', () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [
@@ -249,7 +249,9 @@ describe('IntegrityLinkListComponent', () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
 
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({
           items: [
             { ...createMockItem('1'), is_reference_dataset: true },
@@ -281,7 +283,9 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.total()).toBeNull()
 
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({
           items: [createMockItem('1')],
           has_more: true,
@@ -295,7 +299,9 @@ describe('IntegrityLinkListComponent', () => {
 
       component.loadMore()
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=1')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=1&sort_by=created_at&sort_order=desc'
+        )
         .flush({
           items: [createMockItem('2')],
           has_more: false,
@@ -314,7 +320,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1'), createMockItem('2')],
@@ -331,7 +337,7 @@ describe('IntegrityLinkListComponent', () => {
       component.loadMore()
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=2'
+        'http://localhost:8000/ingestion/integrity-links/?offset=2&sort_by=created_at&sort_order=desc'
       )
       loadMoreReq.flush({
         items: [createMockItem('3'), createMockItem('4')],
@@ -354,7 +360,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load with 3 items
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1'), createMockItem('2'), createMockItem('3')],
@@ -369,7 +375,7 @@ describe('IntegrityLinkListComponent', () => {
       component.loadMore()
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=3'
+        'http://localhost:8000/ingestion/integrity-links/?offset=3&sort_by=created_at&sort_order=desc'
       )
       expect(loadMoreReq.request.params.get('offset')).toBe('3')
 
@@ -387,7 +393,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -407,7 +413,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.loadingMore()).toBe(true)
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=1'
+        'http://localhost:8000/ingestion/integrity-links/?offset=1&sort_by=created_at&sort_order=desc'
       )
       loadMoreReq.flush({
         items: [createMockItem('2')],
@@ -431,7 +437,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Complete initial load
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [createMockItem('test-id-123', 'OWNER')],
@@ -477,7 +483,7 @@ describe('IntegrityLinkListComponent', () => {
       const navigateSpy = vi.spyOn(router, 'navigate')
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [createMockItem('link-42')],
@@ -497,7 +503,7 @@ describe('IntegrityLinkListComponent', () => {
       const navigateSpy = vi.spyOn(router, 'navigate')
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [createMockItem('link-42')],
@@ -532,7 +538,7 @@ describe('IntegrityLinkListComponent', () => {
       const navigateSpy = vi.spyOn(router, 'navigate')
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({
         items: [createMockItem('link-empty', 'OWNER', false, 'empty')],
@@ -621,7 +627,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -639,7 +645,7 @@ describe('IntegrityLinkListComponent', () => {
       await new Promise((resolve) => setTimeout(resolve, 350))
 
       const searchReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test&sort_by=created_at&sort_order=desc'
       )
       expect(searchReq.request.method).toBe('GET')
       expect(searchReq.request.params.get('search')).toBe('test')
@@ -657,7 +663,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -673,7 +679,7 @@ describe('IntegrityLinkListComponent', () => {
       await new Promise((resolve) => setTimeout(resolve, 350))
 
       const searchReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test&sort_by=created_at&sort_order=desc'
       )
       searchReq.flush({
         items: [createMockItem('1')],
@@ -692,7 +698,7 @@ describe('IntegrityLinkListComponent', () => {
       await new Promise((resolve) => setTimeout(resolve, 350))
 
       const clearReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       expect(clearReq.request.params.has('search')).toBe(false)
 
@@ -709,7 +715,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -725,7 +731,7 @@ describe('IntegrityLinkListComponent', () => {
       await new Promise((resolve) => setTimeout(resolve, 350))
 
       const searchReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&search=test&sort_by=created_at&sort_order=desc'
       )
       searchReq.flush({
         items: [createMockItem('a')],
@@ -740,7 +746,7 @@ describe('IntegrityLinkListComponent', () => {
       component.loadMore()
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=1&search=test'
+        'http://localhost:8000/ingestion/integrity-links/?offset=1&search=test&sort_by=created_at&sort_order=desc'
       )
       expect(loadMoreReq.request.params.get('offset')).toBe('1')
       expect(loadMoreReq.request.params.get('search')).toBe('test')
@@ -758,7 +764,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       expect(req.request.params.has('search')).toBe(false)
 
@@ -778,7 +784,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.loading()).toBe(true)
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
 
       // Simulate a network error
@@ -799,7 +805,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -816,7 +822,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.loadingMore()).toBe(true)
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=1'
+        'http://localhost:8000/ingestion/integrity-links/?offset=1&sort_by=created_at&sort_order=desc'
       )
 
       // Simulate error
@@ -836,7 +842,7 @@ describe('IntegrityLinkListComponent', () => {
 
       // Initial load
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1'), createMockItem('2')],
@@ -853,7 +859,7 @@ describe('IntegrityLinkListComponent', () => {
       component.loadMore()
 
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=2'
+        'http://localhost:8000/ingestion/integrity-links/?offset=2&sort_by=created_at&sort_order=desc'
       )
 
       // Simulate error
@@ -876,7 +882,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const req = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       req.flush({ items, has_more: false, offset: 0, total: items.length })
 
@@ -1038,7 +1044,9 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({ items: [], has_more: false, offset: 0, next_offset: 0 })
       httpMock
         .expectOne(
@@ -1099,7 +1107,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [],
@@ -1128,7 +1136,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [],
@@ -1157,7 +1165,9 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({ items: [], has_more: false, offset: 0, next_offset: 0 })
 
       await new Promise((resolve) => setTimeout(resolve, 10))
@@ -1180,7 +1190,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [],
@@ -1214,7 +1224,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -1243,7 +1253,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [createMockItem('1')],
@@ -1256,7 +1266,7 @@ describe('IntegrityLinkListComponent', () => {
 
       component.loadMore()
       const loadMoreReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=1'
+        'http://localhost:8000/ingestion/integrity-links/?offset=1&sort_by=created_at&sort_order=desc'
       )
 
       component.selectedAccess.set(['open'])
@@ -1294,7 +1304,9 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({ items: [], has_more: false, offset: 0, next_offset: 0 })
 
       httpMock
@@ -1336,7 +1348,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [],
@@ -1365,7 +1377,7 @@ describe('IntegrityLinkListComponent', () => {
       const component = fixture.componentInstance
 
       const initialReq = httpMock.expectOne(
-        'http://localhost:8000/ingestion/integrity-links/?offset=0'
+        'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
       )
       initialReq.flush({
         items: [],
@@ -1393,7 +1405,9 @@ describe('IntegrityLinkListComponent', () => {
   describe('Sorting', () => {
     const flushInitialLoad = async () => {
       httpMock
-        .expectOne('http://localhost:8000/ingestion/integrity-links/?offset=0')
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
         .flush({
           items: [createMockItem('1')],
           has_more: false,
@@ -1442,15 +1456,17 @@ describe('IntegrityLinkListComponent', () => {
         `[data-test="${dataTest}"] [data-test="sort-icon"]`
       )
 
-    it('should apply no column sort and show no sort icon by default', async () => {
+    it('should sort on creation date, newest first, by default and show its arrow', async () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
+      const component = fixture.componentInstance
       await flushInitialLoad()
       fixture.detectChanges()
 
+      expect(headerIcon(fixture, 'sort-created-at')).not.toBeNull()
+      expect(component.sortIcon('created_at')).toBe('matExpandMore')
+      expect(component.ariaSort('created_at')).toBe('descending')
       expect(headerIcon(fixture, 'sort-title')).toBeNull()
-      expect(headerIcon(fixture, 'sort-created-at')).toBeNull()
-      expect(fixture.componentInstance.ariaSort('title')).toBe('none')
-      expect(fixture.componentInstance.ariaSort('created_at')).toBe('none')
+      expect(component.ariaSort('title')).toBe('none')
     })
 
     it('should hint the first click direction on unsorted columns only', async () => {
@@ -1469,7 +1485,7 @@ describe('IntegrityLinkListComponent', () => {
         'matExpandMore'
       )
       expect(hint('sort-title')).not.toBeNull()
-      expect(hint('sort-created-at')).not.toBeNull()
+      expect(hint('sort-created-at')).toBeNull()
 
       await clickHeader(fixture, 'sort-title')
       await expectReload('title', 'asc')
@@ -1479,7 +1495,7 @@ describe('IntegrityLinkListComponent', () => {
       expect(hint('sort-created-at')).not.toBeNull()
     })
 
-    it('should cycle title through A to Z, Z to A, then back to the default order', async () => {
+    it('should toggle title between A to Z and Z to A, never leaving it unsorted', async () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
       const component = fixture.componentInstance
       await flushInitialLoad()
@@ -1495,28 +1511,23 @@ describe('IntegrityLinkListComponent', () => {
       expect(component.sortIcon('title')).toBe('matExpandMore')
 
       await clickHeader(fixture, 'sort-title')
-      await expectReload(null, null)
-      fixture.detectChanges()
-      expect(headerIcon(fixture, 'sort-title')).toBeNull()
+      await expectReload('title', 'asc')
+      expect(component.sortIcon('title')).toBe('matExpandLess')
     })
 
-    it('should cycle creation date through newest first, oldest first, then back to the default order', async () => {
+    it('should toggle the default creation date sort to oldest first, then back to newest first', async () => {
       const fixture = TestBed.createComponent(IntegrityLinkListComponent)
       const component = fixture.componentInstance
       await flushInitialLoad()
       fixture.detectChanges()
 
       await clickHeader(fixture, 'sort-created-at')
-      await expectReload('created_at', 'desc')
-      expect(component.sortIcon('created_at')).toBe('matExpandMore')
-
-      await clickHeader(fixture, 'sort-created-at')
       await expectReload('created_at', 'asc')
       expect(component.sortIcon('created_at')).toBe('matExpandLess')
 
       await clickHeader(fixture, 'sort-created-at')
-      await expectReload(null, null)
-      expect(component.sortIcon('created_at')).toBeNull()
+      await expectReload('created_at', 'desc')
+      expect(component.sortIcon('created_at')).toBe('matExpandMore')
     })
 
     it('should replace the active sort when the other column header is clicked', async () => {

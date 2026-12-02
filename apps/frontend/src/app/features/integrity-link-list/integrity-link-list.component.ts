@@ -82,8 +82,12 @@ const DEBOUNCE_TIME = 300
 
 type RecurrenceFilter = RecurrencePreset | 'NONE'
 
-// Direction of the first click on a column: A→Z for titles, newest first for dates.
-// The second click reverses it, the third goes back to the backend default order.
+// A sort is always active: newest first on load, as the backend default.
+const DEFAULT_SORT_BY: IntegrityLinkSortField = 'created_at'
+const DEFAULT_SORT_ORDER: SortOrder = 'desc'
+
+// Direction applied when a column becomes the active sort: A→Z for titles,
+// newest first for dates. Clicking the active column reverses its direction.
 const FIRST_SORT_ORDER: Record<IntegrityLinkSortField, SortOrder> = {
   title: 'asc',
   created_at: 'desc'
@@ -143,9 +147,8 @@ export class IntegrityLinkListComponent {
   ownerChoices = signal<Choice<string>[]>([])
   private accessOptions = signal<PublicAccess[]>([])
   private recurrenceOptions = signal<RecurrenceFilter[]>([])
-  // null: no column sort, the backend default order applies
-  sortBy = signal<IntegrityLinkSortField | null>(null)
-  sortOrder = signal<SortOrder | null>(null)
+  sortBy = signal<IntegrityLinkSortField>(DEFAULT_SORT_BY)
+  sortOrder = signal<SortOrder>(DEFAULT_SORT_ORDER)
   deleting = signal<string | null>(null)
   private nextOffset = signal(0)
 
@@ -318,8 +321,8 @@ export class IntegrityLinkListComponent {
           access,
           recurrence,
           reference,
-          sort_by: this.sortBy() ?? undefined,
-          sort_order: this.sortOrder() ?? undefined
+          sort_by: this.sortBy(),
+          sort_order: this.sortOrder()
         }
       )
       if (requestId !== this.requestId) return
@@ -342,15 +345,11 @@ export class IntegrityLinkListComponent {
   }
 
   sortOn(field: IntegrityLinkSortField): void {
-    const first = FIRST_SORT_ORDER[field]
     if (this.sortBy() !== field) {
       this.sortBy.set(field)
-      this.sortOrder.set(first)
-    } else if (this.sortOrder() === first) {
-      this.sortOrder.set(first === 'asc' ? 'desc' : 'asc')
+      this.sortOrder.set(FIRST_SORT_ORDER[field])
     } else {
-      this.sortBy.set(null)
-      this.sortOrder.set(null)
+      this.sortOrder.update((order) => (order === 'asc' ? 'desc' : 'asc'))
     }
   }
 
@@ -364,7 +363,7 @@ export class IntegrityLinkListComponent {
     return this.sortOrderIcon(FIRST_SORT_ORDER[field])
   }
 
-  private sortOrderIcon(order: SortOrder | null): string {
+  private sortOrderIcon(order: SortOrder): string {
     return order === 'asc' ? 'matExpandLess' : 'matExpandMore'
   }
 
