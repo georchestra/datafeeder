@@ -1,9 +1,10 @@
+from collections import Counter
 from collections.abc import Sequence
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import Column, MetaData, String, Table, and_, case, exists, func, or_
+from sqlalchemy import Column, MetaData, String, Table, and_, case, exists, or_
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col
 
@@ -362,21 +363,36 @@ def list_integrity_link_organizations(
     summary="List distinct owners across accessible integrity links",
     description="Distinct integrity_owner values across integrity links the caller can see, "
     "paired with their console display name for display in a filter dropdown, "
-    "ordered by number of integrity links (descending).",
+    "ordered by number of integrity links shown in the listing (descending).",
 )
 def list_integrity_link_owners(
     session: DatafeederSessionDep,
+    data_session: DataSessionDep,
     geo_ctx: GeorchestraContextDep,
     group_ids: GroupIdsDep,
     console_service: ConsoleServiceDep,
 ) -> list[GroupItem]:
-    """List distinct owners, restricted to datasets the caller can see."""
-    owner = col(IntegrityLink.integrity_owner)
-    query = sa_select(owner, func.count()).group_by(owner)
+    """List distinct owners, restricted to datasets the caller can see.
+
+    Owners are counted only on the links the listing shows (see `_is_listed`), so an owner whose
+    links are all hidden (e.g. abandoned imports whose staging table is gone) is not offered.
+    """
+    query = sa_select(
+        col(IntegrityLink.integrity_owner),
+        col(IntegrityLink.source_import_type),
+        col(IntegrityLink.staging_table_name),
+        col(IntegrityLink.final_table_name),
+        col(IntegrityLink.integrity_organization),
+    )
     if not geo_ctx.is_administrator():
         query = query.where(visibility_condition(geo_ctx.username, group_ids))
 
-    counts: dict[str, int] = dict(session.execute(query).all())  # type: ignore[reportDeprecated]
+    links = session.execute(query).all()  # type: ignore[reportDeprecated]
+    staging_tables = _check_staging_existence(links, data_session)
+    existing_final = _check_final_existence(links, data_session)
+    counts = Counter(
+        lnk.integrity_owner for lnk in links if _is_listed(lnk, staging_tables, existing_final)
+    )
     if not counts:
         return []
 

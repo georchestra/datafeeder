@@ -9,7 +9,6 @@ from uuid import uuid4
 import pytest
 from data_manipulation.models import JoinTarget
 from fastapi import HTTPException
-from sqlalchemy.dialects import postgresql
 
 from src.api.routes.groups_common import GroupItem
 from src.api.routes.ingestion.integrity_links import (
@@ -1377,6 +1376,13 @@ class TestListIntegrityLinkOwners:
     def mock_session(self) -> MagicMock:
         return MagicMock()
 
+    @pytest.fixture
+    def mock_data_session(self) -> MagicMock:
+        """Data session reporting no existing table unless a test says otherwise."""
+        data_session = MagicMock()
+        data_session.execute.return_value.scalars.return_value.all.return_value = []
+        return data_session
+
     def _geo_ctx(self, username: str, roles: set[str] | None = None) -> GeorchestraContext:
         return GeorchestraContext(
             username=username,
@@ -1387,25 +1393,58 @@ class TestListIntegrityLinkOwners:
             organization="",
         )
 
+    @staticmethod
+    def _link(
+        owner: str,
+        import_type: ImportType = ImportType.EMPTY,
+        staging: str | None = None,
+        final: str | None = None,
+    ) -> MagicMock:
+        """A row as selected by the owners query."""
+        row = MagicMock()
+        row.integrity_owner = owner
+        row.source_import_type = import_type
+        row.staging_table_name = staging
+        row.final_table_name = final
+        row.integrity_organization = "testorg"
+        return row
+
+    def _list(
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
+        geo_ctx: GeorchestraContext,
+    ) -> list[GroupItem]:
+        return list_integrity_link_owners(
+            session=mock_session,
+            data_session=mock_data_session,
+            geo_ctx=geo_ctx,
+            group_ids=[],
+            console_service=mock_console_service,
+        )
+
     def test_orders_by_count_desc_then_display_name(
-        self, mock_session: MagicMock, mock_console_service: MagicMock
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
     ) -> None:
         mock_session.execute.return_value.all.return_value = [
-            ("asmith", 1),
-            ("jdoe", 3),
-            ("bob", 1),
-            ("zed", 1),
+            self._link("asmith"),
+            self._link("jdoe"),
+            self._link("jdoe"),
+            self._link("jdoe"),
+            self._link("bob"),
+            self._link("zed"),
         ]
         mock_console_service.fetch_users_by_usernames.return_value = {
             "jdoe": "John Doe",
             "zed": "Alice Zed",
         }
 
-        response = list_integrity_link_owners(
-            session=mock_session,
-            geo_ctx=self._geo_ctx("user0"),
-            group_ids=[],
-            console_service=mock_console_service,
+        response = self._list(
+            mock_session, mock_data_session, mock_console_service, self._geo_ctx("user0")
         )
 
         assert response == [
@@ -1415,65 +1454,109 @@ class TestListIntegrityLinkOwners:
             GroupItem(id="bob", label="bob"),
         ]
 
-    def test_query_counts_links_per_owner(
-        self, mock_session: MagicMock, mock_console_service: MagicMock
+    def test_counts_only_links_shown_in_listing(
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
+    ) -> None:
+        """Links the listing hides (no staging nor final table) are not counted."""
+        mock_session.execute.return_value.all.return_value = [
+            # jdoe: 3 links, only one is listed (its staging table exists).
+            self._link("jdoe", ImportType.URL, staging="stg_ok"),
+            self._link("jdoe", ImportType.URL, staging="stg_gone"),
+            self._link("jdoe", ImportType.FILE, staging="stg_gone_too"),
+            # asmith: 2 listed links (no datafeeder table needed).
+            self._link("asmith", ImportType.EMPTY),
+            self._link("asmith", ImportType.DIRECT_ACCESS),
+            # ghost: only hidden links, must not be offered.
+            self._link("ghost", ImportType.URL, staging="stg_gone", final="final_gone"),
+        ]
+        existing = MagicMock()
+        existing.scalars.return_value.all.return_value = ["stg_ok"]
+        missing = MagicMock()
+        missing.scalars.return_value.all.return_value = []
+        mock_data_session.execute.side_effect = [existing, missing]
+
+        response = self._list(
+            mock_session, mock_data_session, mock_console_service, self._geo_ctx("user0")
+        )
+
+        assert response == [
+            GroupItem(id="asmith", label="asmith"),
+            GroupItem(id="jdoe", label="jdoe"),
+        ]
+        mock_console_service.fetch_users_by_usernames.assert_called_once()
+        assert set(mock_console_service.fetch_users_by_usernames.call_args[0][0]) == {
+            "asmith",
+            "jdoe",
+        }
+
+    def test_query_selects_owner_and_listing_columns(
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
     ) -> None:
         mock_session.execute.return_value.all.return_value = []
 
-        list_integrity_link_owners(
-            session=mock_session,
-            geo_ctx=self._geo_ctx("admin", {"ADMINISTRATOR"}),
-            group_ids=[],
-            console_service=mock_console_service,
+        self._list(
+            mock_session,
+            mock_data_session,
+            mock_console_service,
+            self._geo_ctx("admin", {"ADMINISTRATOR"}),
         )
 
         executed_query = mock_session.execute.call_args_list[0][0][0]
-        query_str = str(executed_query.compile(dialect=postgresql.dialect()))
-        assert query_str.startswith(
-            "SELECT datafeeder.integrity_link.integrity_owner, count(*) AS count_1"
-        )
-        assert query_str.endswith("GROUP BY datafeeder.integrity_link.integrity_owner")
+        assert [c.name for c in executed_query.selected_columns] == [
+            "integrity_owner",
+            "source_import_type",
+            "staging_table_name",
+            "final_table_name",
+            "integrity_organization",
+        ]
 
     def test_empty_when_no_accessible_links(
-        self, mock_session: MagicMock, mock_console_service: MagicMock
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
     ) -> None:
         mock_session.execute.return_value.all.return_value = []
 
-        response = list_integrity_link_owners(
-            session=mock_session,
-            geo_ctx=self._geo_ctx("user0"),
-            group_ids=[],
-            console_service=mock_console_service,
+        response = self._list(
+            mock_session, mock_data_session, mock_console_service, self._geo_ctx("user0")
         )
 
         assert response == []
         mock_console_service.fetch_users_by_usernames.assert_not_called()
 
     def test_query_restricted_to_owner_or_rule_for_non_admin(
-        self, mock_session: MagicMock, mock_console_service: MagicMock
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
     ) -> None:
         mock_session.execute.return_value.all.return_value = []
 
-        list_integrity_link_owners(
-            session=mock_session,
-            geo_ctx=self._geo_ctx("user1"),
-            group_ids=[],
-            console_service=mock_console_service,
-        )
+        self._list(mock_session, mock_data_session, mock_console_service, self._geo_ctx("user1"))
 
         executed_query = mock_session.execute.call_args_list[0][0][0]
         assert "user1" in str(executed_query.compile(compile_kwargs={"literal_binds": True}))
 
     def test_admin_query_is_not_restricted_to_owner(
-        self, mock_session: MagicMock, mock_console_service: MagicMock
+        self,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        mock_console_service: MagicMock,
     ) -> None:
         mock_session.execute.return_value.all.return_value = []
 
-        list_integrity_link_owners(
-            session=mock_session,
-            geo_ctx=self._geo_ctx("admin", {"ADMINISTRATOR"}),
-            group_ids=[],
-            console_service=mock_console_service,
+        self._list(
+            mock_session,
+            mock_data_session,
+            mock_console_service,
+            self._geo_ctx("admin", {"ADMINISTRATOR"}),
         )
 
         executed_query = mock_session.execute.call_args_list[0][0][0]
