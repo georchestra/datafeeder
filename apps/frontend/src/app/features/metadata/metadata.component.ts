@@ -112,7 +112,13 @@ export class MetadataComponent implements OnInit {
   processingStatusLoaded = signal(false)
   processingDagRunId = signal<string | null>(null)
 
-  isRecordLoaded = toSignal(this.editor.record$.pipe(map((record) => !!record)))
+  private readonly record = toSignal(this.editor.record$)
+  isRecordLoaded = computed(
+    () =>
+      !!this.store.integrityLink()?.metadata_id &&
+      this.record()?.uniqueIdentifier ===
+        this.store.integrityLink()?.metadata_id
+  )
   pages = toSignal(
     this.editor.editorConfig$.pipe(map((config) => config.pages))
   )
@@ -183,13 +189,17 @@ export class MetadataComponent implements OnInit {
   }
 
   private loadMetadata(metadataId: string): void {
+    if (this.record()?.uniqueIdentifier === metadataId) return
     try {
       this.recordsRepository
         .openRecordForEdition(metadataId)
         .pipe(
           take(1),
+          takeUntilDestroyed(this.destroyRef),
           tap(([currentRecord, currentRecordSource]) => {
-            this.editor.openRecord(currentRecord, currentRecordSource)
+            if (this.record()?.uniqueIdentifier !== metadataId) {
+              this.editor.openRecord(currentRecord, currentRecordSource)
+            }
           })
         )
         .subscribe()

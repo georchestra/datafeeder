@@ -167,6 +167,41 @@ describe('MetadataComponent', () => {
       )
     })
 
+    it.each([
+      ['a successful run', [{ dag_run_id: 'run-1', state: 'success' }]],
+      ['no runs', []]
+    ])(
+      'should retain the existing record and its edits when there is %s',
+      async (_description, dagRuns) => {
+        const editedRecord = {
+          uniqueIdentifier: 'meta-123',
+          title: 'Unsaved changes'
+        }
+        recordSubject.next(editedRecord)
+        integrityLinkSignal.set({ id: 'intlink-1', metadata_id: 'meta-123' })
+        mockApi.invoke.mockResolvedValue({ dag_runs: dagRuns })
+
+        fixture.detectChanges()
+        await fixture.whenStable()
+
+        expect(component.isRecordLoaded()).toBe(true)
+        expect(recordSubject.value).toBe(editedRecord)
+        expect(mockRepo.openRecordForEdition).not.toHaveBeenCalled()
+        expect(mockEditorFacade.openRecord).not.toHaveBeenCalled()
+      }
+    )
+
+    it('should load metadata for a different record', async () => {
+      recordSubject.next({ uniqueIdentifier: 'other-metadata' })
+      integrityLinkSignal.set({ id: 'intlink-1', metadata_id: 'meta-123' })
+
+      fixture.detectChanges()
+      await fixture.whenStable()
+
+      expect(mockRepo.openRecordForEdition).toHaveBeenCalledWith('meta-123')
+      expect(mockEditorFacade.openRecord).toHaveBeenCalled()
+    })
+
     it('should NOT load metadata if processing status is not success', async () => {
       const mockLink = { id: 'intlink-1', metadata_id: 'meta-123' }
       mockApi.invoke.mockResolvedValue({
@@ -235,7 +270,11 @@ describe('MetadataComponent', () => {
       fixture.detectChanges()
       expect(component.isRecordLoaded()).toBe(false)
 
-      recordSubject.next({ id: 'loaded' })
+      integrityLinkSignal.set({ id: 'intlink-1', metadata_id: 'loaded' })
+      recordSubject.next({ uniqueIdentifier: 'other' })
+      expect(component.isRecordLoaded()).toBe(false)
+
+      recordSubject.next({ uniqueIdentifier: 'loaded' })
       fixture.detectChanges()
       expect(component.isRecordLoaded()).toBe(true)
     })
