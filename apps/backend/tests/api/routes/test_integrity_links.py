@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 from data_manipulation.models import JoinTarget
 from fastapi import HTTPException
+from sqlalchemy.dialects import postgresql
 
 from src.api.routes.groups_common import GroupItem
 from src.api.routes.ingestion.integrity_links import (

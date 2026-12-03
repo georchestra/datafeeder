@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import Column, MetaData, String, Table, and_, case, exists, or_
+from sqlalchemy import Column, MetaData, String, Table, and_, case, exists, func, or_
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col
 
