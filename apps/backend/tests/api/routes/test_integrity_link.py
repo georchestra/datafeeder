@@ -2086,7 +2086,9 @@ class TestUpdateMetadataGn:
             body=self._body("New Title"),
         )
 
-        mock_ms.read_schema_from_xml.assert_called_once_with(b"<xml>metadata</xml>")
+        mock_ms.read_schema_from_xml.assert_called_once_with(
+            b"<xml>metadata</xml>", "metadata-uuid"
+        )
         mock_schema.update_online_resources_when_title_changed.assert_called_once_with("New Title")
         mock_schema.upload_to_gn.assert_called_once()
         mock_ms.set_reference_dataset_flag.assert_not_called()

@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
+import requests
+from geonetwork.exceptions import GnDetail, GnException
 from lxml import etree
 
 from src.models.data_import import ImportType
@@ -1276,6 +1278,61 @@ class TestResolveGroupFromLink:
 
         assert profile == "Administrator"
         assert group_id == [3]
+
+
+class TestUploadToGn:
+    """upload_to_gn() overwrites an existing record within its current group owner."""
+
+    @staticmethod
+    def _service(mock_gn_api: MagicMock) -> tuple[MetadataService, MagicMock]:
+        mock_api = mock_gn_api.return_value
+        mock_api.api_url = "http://gn/srv/api"
+        mock_api.session.get.return_value.json.return_value = {"groupOwner": "7"}
+        return MetadataService(gn_api_url="http://gn/srv/api", datadir_path="/datadir"), mock_api
+
+    @patch("src.services.metadata_service.GnApi")
+    def test_uploads_to_record_group_owner(self, mock_gn_api: MagicMock) -> None:
+        service, mock_api = self._service(mock_gn_api)
+
+        service.read_schema_from_xml(
+            SAMPLE_19115_3_NO_REVISION, "uuid-1"
+        ).force_updated().upload_to_gn()
+
+        mock_api.session.get.assert_called_once_with("http://gn/srv/api/records/uuid-1/sharing")
+        assert mock_api.upload_metadata.call_args.kwargs["groupid"] == "7"
+        assert mock_api.upload_metadata.call_args.kwargs["uuidprocessing"] == "OVERWRITE"
+
+    @patch("src.services.metadata_service.GnApi")
+    def test_refuses_upload_without_record_uuid(self, mock_gn_api: MagicMock) -> None:
+        service, mock_api = self._service(mock_gn_api)
+
+        with pytest.raises(ValueError):
+            service.read_schema_from_xml(SAMPLE_19115_3_NO_REVISION).force_updated().upload_to_gn()
+        mock_api.upload_metadata.assert_not_called()
+
+    @patch("src.services.metadata_service.GnApi")
+    def test_does_not_create_missing_record(self, mock_gn_api: MagicMock) -> None:
+        service, mock_api = self._service(mock_gn_api)
+        mock_api.session.get.return_value.raise_for_status.side_effect = requests.HTTPError("404")
+
+        with pytest.raises(requests.HTTPError):
+            service.read_schema_from_xml(
+                SAMPLE_19115_3_NO_REVISION, "uuid-1"
+            ).force_updated().upload_to_gn()
+        mock_api.upload_metadata.assert_not_called()
+
+    @patch("src.services.metadata_service.GnApi")
+    def test_upload_error_carries_geonetwork_answer(self, mock_gn_api: MagicMock) -> None:
+        service, mock_api = self._service(mock_gn_api)
+        response = MagicMock(text="Group with id 7 not found")
+        mock_api.upload_metadata.side_effect = GnException(
+            404, GnDetail("HTTP error"), MagicMock(), response
+        )
+
+        with pytest.raises(RuntimeError, match="Group with id 7 not found"):
+            service.read_schema_from_xml(
+                SAMPLE_19115_3_NO_REVISION, "uuid-1"
+            ).force_updated().upload_to_gn()
 
 
 class TestRecordExists:
