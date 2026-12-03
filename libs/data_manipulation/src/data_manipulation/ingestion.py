@@ -12,7 +12,6 @@ from urllib.request import urlretrieve
 
 import chardet
 import requests
-from sqlalchemy import MetaData, Table
 from sqlalchemy.engine import Engine
 
 from data_manipulation.constants import (
@@ -669,19 +668,6 @@ _OAPIF_COLLECTIONS_RE = re.compile(r"/collections(/.*)?$")
 def _normalize_oapif_url(url: str) -> str:
     """Strip /collections[/...] suffixes so GDAL's OAPIF driver receives the service root."""
     return _OAPIF_COLLECTIONS_RE.sub("", url.rstrip("/"))
-
-
-def get_table_from_name(
-    table_name: str,
-    engine: Engine,
-    schema: str | None = None,
-) -> Table:
-    validate_table_name(table_name)
-    if schema:
-        validate_schema_name(schema)
-
-    metadata = MetaData(schema=schema)
-    return Table(table_name, metadata, autoload_with=engine)
 
 
 def ingest_data_from_ogc_service_into_postgis(
