@@ -231,7 +231,7 @@ describe('IntegrityLinkListComponent', () => {
 
       const cells = Array.from<HTMLElement>(
         fixture.nativeElement.querySelectorAll(
-          '[data-test="integrity-link-row"] > div:nth-child(2)'
+          '[data-test="integrity-link-row"] > div:nth-child(3)'
         )
       )
 
@@ -276,6 +276,40 @@ describe('IntegrityLinkListComponent', () => {
           (row) => !!row.querySelector('ng-icon[name="iconoirBadgeCheck"]')
         )
       ).toEqual([true, false])
+    })
+  })
+
+  describe('Status column', () => {
+    it('should show the error icon only for datasets whose last run failed', async () => {
+      const fixture = TestBed.createComponent(IntegrityLinkListComponent)
+
+      httpMock
+        .expectOne(
+          'http://localhost:8000/ingestion/integrity-links/?offset=0&sort_by=created_at&sort_order=desc'
+        )
+        .flush({
+          items: [
+            { ...createMockItem('1'), last_run_status: 'failed' },
+            { ...createMockItem('2'), last_run_status: 'success' },
+            createMockItem('3')
+          ],
+          has_more: false,
+          offset: 0
+        })
+
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      fixture.detectChanges()
+
+      const rows = Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll(
+          '[data-test="integrity-link-row"]'
+        )
+      )
+      expect(
+        rows.map(
+          (row) => !!row.querySelector('ng-icon[name="matHighlightOffOutline"]')
+        )
+      ).toEqual([true, false, false])
     })
   })
 

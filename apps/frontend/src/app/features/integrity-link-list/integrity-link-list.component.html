@@ -82,6 +82,9 @@
     <div
       class="-mx-7 mb-1 flex h-10 items-center border-t border-gray-200 px-7"
     >
+      <div class="w-16 px-2 text-sm font-semibold text-gray-2">
+        {{ 'integrityLinks.filters.status' | translate }}
+      </div>
       <div
         class="flex-1 self-stretch text-sm font-semibold text-gray-2"
         [attr.aria-sort]="ariaSort('title')"
@@ -176,6 +179,18 @@
         (click)="onRowClick(link)"
         (keydown.enter)="onRowKeydown($event, link)"
       >
+        <div class="flex w-16 justify-center px-2">
+          @if (link.last_run_status === 'failed') {
+          <ng-icon
+            name="matHighlightOffOutline"
+            size="1.25em"
+            class="text-red-600"
+            role="img"
+            [attr.aria-label]="'status.type.error' | translate"
+            [title]="'status.type.error' | translate"
+          ></ng-icon>
+          }
+        </div>
         <div class="flex-1 truncate px-2 text-sm text-gray-2">
           @if (!isDraft(link)) {
           {{ link.integrity_title }}
