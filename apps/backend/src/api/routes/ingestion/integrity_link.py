@@ -44,6 +44,11 @@ from src.services.schedule_service import clear_schedule
 
 logger = get_logger()
 
+
+class UnknownRoleError(ConsoleServiceError):
+    """Raised when a DATA rule's role is not a role known to the Console."""
+
+
 router = APIRouter(prefix="/ingestion/integrity-link", tags=["Ingestion"])
 
 
@@ -172,7 +177,7 @@ def _sync_data_sharing(
     for rule in data_rules:
         role_name = id_to_name.get(rule.group_or_role)
         if not role_name:
-            raise ConsoleServiceError(
+            raise UnknownRoleError(
                 f"Could not resolve role '{rule.group_or_role}' for GeoServer ACL sync"
             )
         resolved.append((role_name, rule.rule_value))
@@ -361,6 +366,9 @@ def upsert_integrity_link_rule(
     if body.rule_type == RuleType.DATA:
         try:
             _sync_data_sharing(session, integrity_link, geoserver_service, console_service)
+        except UnknownRoleError as e:
+            session.rollback()
+            raise HTTPException(status_code=422, detail=str(e))
         except (GeoServerAclError, ConsoleServiceError) as e:
             logger.error(
                 "GeoServer sync failed while upserting rule for IntegrityLink %s: %s",
