@@ -27,6 +27,7 @@ from src.models.data_import import (
     ImportType,
     IntegrityLinkListResponse,
     IntegrityLinkSortField,
+    LastRunStatus,
     PublicAccess,
     SortOrder,
 )
@@ -629,11 +630,42 @@ class TestListIntegrityLinks:
         assert hasattr(item, "data_id")
         assert hasattr(item, "created_at")
         assert hasattr(item, "last_retrieval_timestamp")
+        assert hasattr(item, "last_run_status")
         assert hasattr(item, "schedule")
         assert hasattr(item, "schedule_enabled")
         assert hasattr(item, "access_level")
         assert hasattr(item, "has_final_table")
         assert item.has_final_table is True  # final_test_0 is in final_tables
+
+    @pytest.mark.parametrize("last_run_status", [LastRunStatus.SUCCESS, LastRunStatus.FAILED, None])
+    @patch("src.api.routes.ingestion.integrity_links.logger")
+    def test_last_run_status_returned(
+        self,
+        mock_logger: MagicMock,
+        mock_session: MagicMock,
+        mock_data_session: MagicMock,
+        sample_integrity_links: list[IntegrityLink],
+        mock_console_service: MagicMock,
+        last_run_status: LastRunStatus | None,
+    ) -> None:
+        """The list item carries the link's last run status, None for a link never run."""
+        link = sample_integrity_links[0]
+        link.last_run_status = last_run_status
+        self._setup_session(mock_session, [link])
+        self._setup_data_session(
+            mock_data_session, [], [link.final_table_name] if link.final_table_name else []
+        )
+
+        response = list_integrity_links(
+            session=mock_session,
+            data_session=mock_data_session,
+            geo_ctx=self._create_geo_ctx("user0", {"IMPORT"}),
+            group_ids=[],
+            offset=0,
+            console_service=mock_console_service,
+        )
+
+        assert response.items[0].last_run_status == last_run_status
 
     @patch("src.api.routes.ingestion.integrity_links.logger")
     def test_has_final_table_false_when_no_final_table(
