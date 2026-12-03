@@ -652,7 +652,9 @@ class TestListIntegrityLinks:
         link = sample_integrity_links[0]
         link.last_run_status = last_run_status
         self._setup_session(mock_session, [link])
-        self._setup_data_session(mock_data_session, [], [link.final_table_name])
+        self._setup_data_session(
+            mock_data_session, [], [link.final_table_name] if link.final_table_name else []
+        )
 
         response = list_integrity_links(
             session=mock_session,
