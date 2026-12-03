@@ -52,7 +52,7 @@ BACKEND_RELOAD ?= --reload --reload-dir ../../apps/backend --reload-dir ../../li
 run-backend: install-python ## Run the backend application
 	cd apps/backend && \
 	DATAFEEDER_CONFIG="$(CURDIR)/apps/backend/datafeeder.env" \
-	AI_ENV_FILE="$(CURDIR)/docker/.envs-ai" \
+	AI_ENV_FILE="$(CURDIR)/docker/.envs-ai" sh -c \
 	  'uv run alembic upgrade head && uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 $(BACKEND_RELOAD)'
 
 run-backend-with-local-task-executor: install-python ## Run the backend application, using datafeeder-gdal (make up-no-airflow) for ogr2ogr
