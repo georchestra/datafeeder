@@ -53,7 +53,7 @@
     "@angular-devkit/core": "20.3.43",
     "@angular-devkit/schematics": "20.3.43",
     "@angular/build": "20.3.43",
-    "@angular/cli": "20.3.43",
+    "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "20.3.35",
     "@angular/language-service": "20.3.35",
     "@eslint/js": "^9.8.0",
