@@ -78,7 +78,7 @@ def format_keywords_for_prompt(keywords: dict[str, Thesaurus] | None) -> str:
     seen: set[str] = set()
     cleaned = [kw.strip() for v in keywords.values() for _, kw in v["kw"] if kw.strip()]
     deduped = [k for k in cleaned if not (k in seen or seen.add(k))]
-    logger.info(f"Count KW: {len(deduped)} (of total {len(cleaned)})", exc_info=True)
+    logger.info("Count KW: %d (of total %d)", len(deduped), len(cleaned))
     return _truncate_text(
         ", ".join(deduped[:_MAX_PROMPT_KEYWORDS]),
         _MAX_PROMPT_KEYWORDS_CHARS,
@@ -284,7 +284,7 @@ def _generate_structured(
             for kwt in v["kw"]
             if not (kwt[1] in seen or seen.add(kwt[1]))
         ]
-        logger.info(f"Count KW: {len(kw_tuples)}")
+        logger.info("Count KW: %d", len(kw_tuples))
         kw_policy = "Choose **between 5 and 12** relevant keywords."
     else:
         kw_tuples = [(k, v["title"]) for k, v in keywords.items()]

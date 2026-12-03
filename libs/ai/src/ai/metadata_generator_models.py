@@ -60,7 +60,7 @@ class TemporalExtent(BaseModel):
         description=(
             "End date/time in ISO 8601 format. "
             "End of time period. "
-            "IMPORTANT: end must be null for an insant Datestamp without duration."
+            "IMPORTANT: end must be null for an instant Datestamp without duration."
         ),
     )
 

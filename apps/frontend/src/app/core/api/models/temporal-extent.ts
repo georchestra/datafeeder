@@ -7,7 +7,7 @@
  */
 export interface TemporalExtent {
   /**
-   * End date/time in ISO 8601 format. End of time period. IMPORTANT: end must be null for an insant Datestamp without duration.
+   * End date/time in ISO 8601 format. End of time period. IMPORTANT: end must be null for an instant Datestamp without duration.
    */
   end?: string | null
 
