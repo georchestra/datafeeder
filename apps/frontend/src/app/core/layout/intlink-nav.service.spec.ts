@@ -70,11 +70,15 @@ function createStore(
   } as unknown as IntegrityLinkStore
 }
 
-function setup(storeOpts: Parameters<typeof createStore>[0] = {}) {
+function setup(
+  storeOpts: Parameters<typeof createStore>[0] = {},
+  enabledFeatures: string[] = ['scheduling', 'events']
+) {
   const store = createStore(storeOpts)
 
   const mockSettings = {
-    getSetting: vi.fn().mockReturnValue(undefined)
+    getSetting: vi.fn().mockReturnValue(undefined),
+    isFeatureEnabled: (feature: string) => enabledFeatures.includes(feature)
   }
 
   const mockApi = {
@@ -148,6 +152,11 @@ describe('IntlinkNavService', () => {
         'recurrence',
         'authorizations'
       ])
+    })
+
+    it('should not include recurrence without the scheduling feature', () => {
+      const { service } = setup({ accessLevel: 'OWNER', isEmpty: false }, [])
+      expect(service.accessibleRoutes()).toEqual(['edit', 'authorizations'])
     })
   })
 

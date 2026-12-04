@@ -98,6 +98,11 @@ export class SettingsService {
     return this.settings()?.projections || []
   }
 
+  /** Features of the backend's task executor, e.g. 'scheduling' or 'events' */
+  isFeatureEnabled(feature: string): boolean {
+    return this.settings()?.enabled_features?.includes(feature) ?? false
+  }
+
   getSetting<T>(key: string): T | undefined {
     return this.settings()?.[key] as T | undefined
   }
