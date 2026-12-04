@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Self
 
+from geonetwork.exceptions import GnException
 from lxml import etree
 
 from src.core.logging import get_logger
@@ -28,9 +29,10 @@ class MetadataSchema:
     concrete schemas override what they support.
     """
 
-    def __init__(self, root: _Element, gn_api: Any) -> None:
+    def __init__(self, root: _Element, gn_api: Any, metadata_uuid: str | None = None) -> None:
         self.root = root
         self.gn_api = gn_api
+        self.metadata_uuid = metadata_uuid
         self.updated = False
 
     def update_revision_date(self, revision_date: datetime) -> Self:
@@ -93,11 +95,34 @@ class MetadataSchema:
         ``uuidprocessing="OVERWRITE"``) — GeoNetwork does not expose a raw-PUT
         record update endpoint. OVERWRITE on an existing record updates the
         XML without altering its publication privileges.
+
+        The upload is sent to the record's current group owner: without a group,
+        the client defaults to group 100, which does not exist on every instance.
+
+        Raises:
+            ValueError: If the schema was not given the UUID of the record
+            requests.HTTPError: If the record does not exist in GeoNetwork
+            RuntimeError: If GeoNetwork rejects the upload
         """
         if not self.updated:
             return
+        if self.metadata_uuid is None:
+            raise ValueError("Cannot upload metadata without the UUID of the existing record")
+        sharing = self.gn_api.session.get(
+            f"{self.gn_api.api_url}/records/{self.metadata_uuid}/sharing"
+        )
+        sharing.raise_for_status()
         xml_bytes = etree.tostring(self.root, xml_declaration=True, encoding="UTF-8")
-        self.gn_api.upload_metadata(xml_bytes, uuidprocessing="OVERWRITE")
+        try:
+            self.gn_api.upload_metadata(
+                xml_bytes, groupid=sharing.json()["groupOwner"], uuidprocessing="OVERWRITE"
+            )
+        except GnException as e:
+            # GnException has an empty message: surface GeoNetwork's answer in the logs
+            raise RuntimeError(
+                f"GeoNetwork upload of {self.metadata_uuid} failed ({e.code}): "
+                f"{e.parent_response.text}"
+            ) from e
 
 
 class NoopSchema(MetadataSchema):
