@@ -453,6 +453,7 @@ def get_metadata_suggestions(
             human_prompt_path=human_prompt_path,
             mode=mode,
             current_values=current_values if mode == LlmMetadataMode.REWRITE else None,
+            generate_attribute_descriptions=settings.AI_GENERATE_ATTRIBUTE_DESCRIPTIONS,
         )
 
         return result

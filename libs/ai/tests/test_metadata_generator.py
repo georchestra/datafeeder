@@ -3,8 +3,10 @@
 import json
 from typing import Any
 
+import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
+from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from ai.metadata_generator import (
     _MAX_PROMPT_KEYWORDS,  # pyright: ignore[reportPrivateUsage]
@@ -347,3 +349,38 @@ class TestGenerateMetadata:
         assert "between 0 and 12" in prompts[1]
         assert '"Languages"' in prompts[1]
         assert "name" in prompts[1]
+
+    @pytest.mark.parametrize("enabled", [False, True])
+    def test_attribute_descriptions_setting(self, enabled: bool) -> None:
+        """Attribute descriptions are asked to the LLM only when enabled: their output grows
+        with the number of columns and slows down the generation a lot."""
+        schemas: list[dict[str, Any]] = []
+        prompts: list[str] = []
+
+        class StructuredChatModel(FakeListChatModel):
+            def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
+                def answer(prompt: Any) -> Any:
+                    schemas.append(convert_to_openai_tool(schema, strict=True))
+                    prompts.append(prompt.to_string())
+                    return schema(
+                        title="Rivers",
+                        abstract="Rivers of the area.",
+                        keywords=["français"],
+                        topic_categories=["inlandWaters"],
+                    )
+
+                return RunnableLambda(answer)
+
+        result = generate_metadata(
+            table_name="rivers",
+            column_names=["name"],
+            llm=StructuredChatModel(responses=[]),
+            keywords=_thesaurus("français", title="Languages"),
+            topic_categories=["inlandWaters"],
+            keyword_strategy=KwStrategy.STRUCTURED,
+            generate_attribute_descriptions=enabled,
+        )
+        assert result.title == "Rivers"
+        properties = schemas[0]["function"]["parameters"]["properties"]
+        assert ("attribute_descriptions" in properties) is enabled
+        assert ("## Field: `attribute_descriptions`" in prompts[0]) is enabled

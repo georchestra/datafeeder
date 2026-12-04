@@ -17,6 +17,7 @@ AI_METADATA_SYSTEM_PROMPT_FILE=
 AI_METADATA_HUMAN_PROMPT_FILE=
 AI_METADATA_SAMPLE_LIMIT=5  # Number of sample rows sent to the LLM (default: 5)
 AI_METADATA_TEMPERATURE=0  # LLM sampling temperature for metadata generation (default: 0)
+AI_GENERATE_ATTRIBUTE_DESCRIPTIONS=false  # One description per column, slow on tables with many columns (default: false)
 
 # Arize Phoenix tracing (optional — requires ai[phoenix] installed)
 AI_PHOENIX_ENABLED=false

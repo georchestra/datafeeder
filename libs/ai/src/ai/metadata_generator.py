@@ -10,8 +10,15 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, create_model
+from pydantic.json_schema import SkipJsonSchema
 
-from ai.metadata_generator_models import GeneratedMetadata, KwStrategy, LlmMetadataMode, Thesaurus
+from ai.metadata_generator_models import (
+    AttributeInfo,
+    GeneratedMetadata,
+    KwStrategy,
+    LlmMetadataMode,
+    Thesaurus,
+)
 from ai.utils import load_prompt
 
 logger = logging.getLogger(__name__)
@@ -166,6 +173,7 @@ def generate_metadata(
     current_values: dict[str, Any] | None = None,
     keyword_strategy: KwStrategy = KwStrategy.STAGED,
     raw_sample: str | None = None,
+    generate_attribute_descriptions: bool = False,
 ) -> GeneratedMetadata:
     """Generate dataset metadata using an LLM.
 
@@ -185,6 +193,8 @@ def generate_metadata(
         system_prompt_path: Path to a custom system prompt file (optional)
         human_prompt_path: Path to a custom human prompt file (optional)
         keyword_strategy: prompted, structured, staged
+        generate_attribute_descriptions: Ask the LLM to describe each column. Costly on
+            tables with many columns: the output grows with the number of columns
 
     Returns:
         GeneratedMetadata with title, abstract, keywords and topic_categories
@@ -196,6 +206,15 @@ def generate_metadata(
         [("system", system_prompt), ("human", human_prompt)]
     )
 
+    output_model: type[GeneratedMetadata] = GeneratedMetadata
+    if not generate_attribute_descriptions:
+        # Removed from the output schema, so that the LLM does not generate it
+        output_model = create_model(
+            "GeneratedMetadataWithoutAttributes",
+            __base__=GeneratedMetadata,
+            attribute_descriptions=(SkipJsonSchema[list[AttributeInfo] | None], None),
+        )
+
     inputs: dict[str, str] = {
         "title": format_title_for_prompt(table_name, title, current_values),
         "columns_with_types": format_column_headers(column_names, column_types),
@@ -205,6 +224,11 @@ def generate_metadata(
         "current_keywords": format_current_keywords_for_prompt(current_values),
         "current_topics": format_current_topics_for_prompt(current_values),
         "extra_context": format_extra_context_for_prompt(extra_context),
+        "attribute_descriptions_instructions": (
+            load_prompt(default="metadata_attribute_descriptions.md")
+            if generate_attribute_descriptions
+            else ""
+        ),
         "mode_instruction": (
             "REWRITE — improve, rephrase and enrich the existing values if provided above. "
             "Keep the meaning but make them clearer, more professional and more complete."
@@ -216,7 +240,13 @@ def generate_metadata(
     if keyword_strategy != KwStrategy.PROMPTED:
         if keywords and topic_categories:
             result = _generate_structured(
-                prompt_template, llm, inputs, keywords, topic_categories, keyword_strategy
+                prompt_template,
+                llm,
+                inputs,
+                keywords,
+                topic_categories,
+                keyword_strategy,
+                output_model,
             )
             if result is not None:
                 return result
@@ -228,7 +258,7 @@ def generate_metadata(
             )
 
     # convert pydantic model to system input prompt
-    parser = PydanticOutputParser(pydantic_object=GeneratedMetadata)
+    parser = PydanticOutputParser(pydantic_object=output_model)
     prompt = prompt_template.partial(format_instructions=parser.get_format_instructions())
     chain = prompt | llm | parser
     return chain.invoke(
@@ -261,6 +291,7 @@ def _generate_structured(
     keywords: dict[str, Thesaurus],
     topic_categories: list[str],
     keyword_strategy: KwStrategy,
+    output_model: type[GeneratedMetadata],
 ) -> GeneratedMetadata | None:
     """Generate metadata with the allowed topics and keywords mapped as enums in the output tool.
 
@@ -296,7 +327,7 @@ def _generate_structured(
     # override Pydantic model to use custom categories (enums)
     TemplatedModel = create_model(
         "TemplatedModel",
-        __base__=GeneratedMetadata,
+        __base__=output_model,
         topic_categories=list[InspireCategories],
         keywords=list[KWCategories],
     )
