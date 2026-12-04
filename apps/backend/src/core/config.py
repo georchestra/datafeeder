@@ -3,9 +3,10 @@ import secrets
 import warnings
 from functools import lru_cache
 from string import Template
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import quote
 
+from ai.providers import Provider
 from data_manipulation.logging import configure_logging
 from data_manipulation.validators import validate_schema_name
 from pydantic import (
@@ -21,7 +22,6 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
-from typing_extensions import Self
 
 from src.core.constants import DEFAULT_DATA_SCHEMA
 from src.core.logging import get_logger
@@ -126,9 +126,19 @@ class Settings(BaseSettings):
             datafeeder_config = f"{_default_datadir}/datafeeder/datafeeder.env"
         logger.info("Loading configuration from %s", datafeeder_config)
 
+    _ai_env_file: str = os.getenv("AI_ENV_FILE", "")
+    if _ai_env_file and os.path.exists(_ai_env_file):
+        logger.info("Loading AI configuration from %s", _ai_env_file)
+        _env_files = [datafeeder_config, _ai_env_file]
+    else:
+        if _ai_env_file:
+            logger.warning("AI_ENV_FILE set but not found: %s", _ai_env_file)
+        _env_files = datafeeder_config
+
     model_config = SettingsConfigDict(
-        # Load .env from workspace root, with defaults from georchestra properties
-        env_file=datafeeder_config,
+        # Load .env from workspace root, with defaults from georchestra properties.
+        # A second optional AI_ENV_FILE can hold secrets (API keys) without being committed.
+        env_file=_env_files,
         env_ignore_empty=False,
         extra="ignore",
     )
@@ -235,6 +245,8 @@ class Settings(BaseSettings):
 
     GEONETWORK_PASSWORD: str = "testadmin"
 
+    GEONETWORK_VERIFY_TLS: bool = True
+
     # This is odd, apparently any UUID works as XSRF token
     GEONETWORK_XSRF_TOKEN: str = "c9f33266-e242-4198-a18c-b01290dce5f1"
 
@@ -246,6 +258,27 @@ class Settings(BaseSettings):
 
     # Console
     CONSOLE_INTERNAL_URL: str = "http://localhost:8085/console"
+
+    # AI metadata generation
+    AI_ENABLED: bool = False
+    AI_ENABLE_FIELD_STATS: bool = False
+    AI_PROVIDER: Provider = "openai"
+    AI_MODEL: str = ""
+    AI_API_KEY: str = ""
+    AI_BASE_URL: str = ""
+    AI_METADATA_SYSTEM_PROMPT_FILE: str = ""
+    AI_METADATA_HUMAN_PROMPT_FILE: str = ""
+    AI_METADATA_SAMPLE_LIMIT: int = 5
+    AI_METADATA_TEMPERATURE: float = 0
+    # One description per column: slows down generation a lot on tables with many columns
+    AI_GENERATE_ATTRIBUTE_DESCRIPTIONS: bool = False
+    # Comma-separated ids of the GeoNetwork thesauruses the LLM may pick keywords from
+    AI_ALLOWED_THESAURUS: str = "external.theme.httpinspireeceuropaeutheme-theme"
+
+    # Arize Phoenix tracing (optional)
+    AI_PHOENIX_ENABLED: bool = False
+    AI_PHOENIX_ENDPOINT: str = "http://localhost:6006/v1/traces"
+    AI_PHOENIX_PROJECT: str = "datafeeder"
 
     # Metadata groups (for authorization UI)
     METADATA_GROUPS_LABEL_FILTER_REGEX: str = ""

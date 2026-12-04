@@ -61,5 +61,5 @@ def call_callback(callback_url: str, callback_type: str) -> None:
         response.raise_for_status()
     except requests.RequestException as e:
         logger.error(
-            f"{callback_type.capitalize()} callback failed | url={callback_url} | error={str(e)}"
+            f"{callback_type.capitalize()} callback failed | url={callback_url} | error={e!s}"
         )

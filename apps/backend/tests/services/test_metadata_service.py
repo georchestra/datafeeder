@@ -1,6 +1,6 @@
 import copy
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -122,8 +122,8 @@ class TestMetadataService:
             integrity_organization="Test Org",
             final_table_name="test_table",
             staging_table_name="staging_test_table",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -715,7 +715,7 @@ class TestUpdateRevisionDateEndToEnd:
 
         service = MetadataService(gn_api_url="http://test/api", datadir_path="/test")
         service.read_schema_from_gn("uuid-123").update_revision_date(
-            datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
+            datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
         ).upload_to_gn()
 
         mock_api.get_metadataxml.assert_called_once_with("uuid-123")
@@ -737,7 +737,7 @@ class TestUpdateRevisionDateEndToEnd:
 
         service = MetadataService(gn_api_url="http://test/api", datadir_path="/test")
         service.read_schema_from_gn("uuid-999").update_revision_date(
-            datetime.now(timezone.utc)
+            datetime.now(UTC)
         ).upload_to_gn()
 
         mock_api.upload_metadata.assert_not_called()
@@ -845,8 +845,8 @@ class TestGenerateMetadataCreationDate:
             integrity_owner="user",
             integrity_organization="Org",
             staging_table_name="stg",
-            created_at=datetime(2025, 3, 20, 10, 30, 0, tzinfo=timezone.utc),
-            last_retrieval_timestamp=datetime(2025, 3, 20, 11, 0, 0, tzinfo=timezone.utc),
+            created_at=datetime(2025, 3, 20, 10, 30, 0, tzinfo=UTC),
+            last_retrieval_timestamp=datetime(2025, 3, 20, 11, 0, 0, tzinfo=UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -885,8 +885,8 @@ class TestGenerateMetadataOrganizationName:
             integrity_owner="user",
             integrity_organization="shortorg",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -935,8 +935,8 @@ class TestGenerateMetadataContacts:
             integrity_owner="ingester",
             integrity_organization="MyOrg",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -978,8 +978,8 @@ class TestGenerateMetadataKeywords:
             integrity_owner="user",
             integrity_organization="Org",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -1109,8 +1109,8 @@ class TestGenerateWithTemplateFromUserGroups:
             integrity_owner="John",
             integrity_organization="Org",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -1134,8 +1134,8 @@ class TestGenerateWithTemplateFromUserGroups:
             integrity_owner="unknown",
             integrity_organization="Org",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 
@@ -1172,8 +1172,8 @@ class TestGenerateWithTemplateFromUserGroups:
             integrity_owner="John",
             integrity_organization="Org",
             staging_table_name="stg",
-            created_at=datetime.now(timezone.utc),
-            last_retrieval_timestamp=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            last_retrieval_timestamp=datetime.now(UTC),
             source_import_type=ImportType.URL,
         )
 

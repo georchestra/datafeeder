@@ -1,7 +1,7 @@
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar
 from uuid import UUID
 
 from data_manipulation.validators import validate_table_name
@@ -22,12 +22,12 @@ class IntegrityLink(SQLModel, table=True):
     __tablename__: ClassVar[str] = "integrity_link"  # type: ignore[misc]
     __table_args__ = {"schema": "datafeeder"}
 
-    id: Optional[UUID] = Field(
+    id: UUID | None = Field(
         default=None, primary_key=True, sa_column_kwargs={"server_default": "gen_random_uuid()"}
     )
-    data_id: Optional[str] = Field(default=None, max_length=256)
-    metadata_id: Optional[str] = Field(default=None, max_length=256)
-    integrity_title: Optional[str] = Field(default=None, max_length=256)
+    data_id: str | None = Field(default=None, max_length=256)
+    metadata_id: str | None = Field(default=None, max_length=256)
+    integrity_title: str | None = Field(default=None, max_length=256)
     integrity_owner: str = Field(max_length=256)
     integrity_organization: str = Field(max_length=63)
     # See data_manipulation.IntegrityTransformation for the full typed schema.
@@ -39,31 +39,31 @@ class IntegrityLink(SQLModel, table=True):
     source_import_type: ImportType = Field(
         sa_column=Column(SqlEnum(ImportType, values_callable=get_enum_values), nullable=False)
     )
-    source_url: Optional[str] = None
-    source_file_name: Optional[str] = None
-    source_file_type: Optional[FileType] = Field(
+    source_url: str | None = None
+    source_file_name: str | None = None
+    source_file_type: FileType | None = Field(
         default=None,
         sa_column=Column(SqlEnum(FileType, values_callable=get_enum_values), nullable=True),
     )
-    source_layer: Optional[str] = Field(default=None, max_length=256)
-    source_protocol: Optional[str] = Field(default=None, max_length=32)
-    source_username: Optional[str] = None
-    source_password_encrypted: Optional[str] = None
-    staging_table_name: Optional[str] = Field(default=None, max_length=63)
-    staging_retrieve_time: Optional[timedelta] = None
-    final_table_name: Optional[str] = Field(default=None, max_length=63, unique=True)
-    last_retrieval_timestamp: Optional[datetime] = None
+    source_layer: str | None = Field(default=None, max_length=256)
+    source_protocol: str | None = Field(default=None, max_length=32)
+    source_username: str | None = None
+    source_password_encrypted: str | None = None
+    staging_table_name: str | None = Field(default=None, max_length=63)
+    staging_retrieve_time: timedelta | None = None
+    final_table_name: str | None = Field(default=None, max_length=63, unique=True)
+    last_retrieval_timestamp: datetime | None = None
     # None until a first run has finished
-    last_run_status: Optional[LastRunStatus] = Field(
+    last_run_status: LastRunStatus | None = Field(
         default=None,
         sa_column=Column(SqlEnum(LastRunStatus, values_callable=get_enum_values), nullable=True),
     )
-    schedule: Optional[str] = Field(default=None, max_length=63)
+    schedule: str | None = Field(default=None, max_length=63)
     schedule_enabled: bool = Field(default=False)
     gn_is_published: bool = Field(default=False)
     gs_is_published: bool = Field(default=False)
-    created_at: Optional[datetime] = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+    created_at: datetime | None = Field(
+        default_factory=lambda: datetime.now(UTC),
         sa_column_kwargs={"server_default": "current_timestamp"},
     )
     is_reference_dataset: bool = Field(default=False)

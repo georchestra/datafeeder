@@ -2,7 +2,7 @@
 
 import itertools
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -85,7 +85,7 @@ class TestListIntegrityLinks:
                 source_url=f"http://example.com/{i}",
                 staging_table_name=f"staging_test_{i}",
                 final_table_name=f"final_test_{i}" if i % 2 == 0 else None,
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             links.append(link)
@@ -205,7 +205,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name=f"staging_test_{i}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             for i in range(BATCH_SIZE + 1)
@@ -309,7 +309,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name=f"staging_test_{i}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             for i in range(10)
@@ -381,7 +381,7 @@ class TestListIntegrityLinks:
             staging_table_name="staging_test",
             staging_retrieve_time=None,
             integrity_transformation={"key": "value"},
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -459,7 +459,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_test",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -506,7 +506,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name=f"staging_test_{i}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             for i in range(BATCH_SIZE + 1)
@@ -550,7 +550,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name="staging_test",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
         ]
@@ -683,7 +683,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_test",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -720,7 +720,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_dropped",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -758,7 +758,7 @@ class TestListIntegrityLinks:
             source_import_type=ImportType.URL,
             staging_table_name="staging_not_in_db",
             final_table_name="final_only_table",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -797,7 +797,7 @@ class TestListIntegrityLinks:
             source_import_type=ImportType.URL,
             staging_table_name="staging_exists",
             final_table_name="final_missing",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -862,7 +862,7 @@ class TestListIntegrityLinks:
             source_import_type=ImportType.URL,
             staging_table_name="my_staging_table",
             final_table_name="my_final_table",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -909,7 +909,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_labelled",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
         self._setup_session(mock_session, [link])
@@ -944,7 +944,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_fallback",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
         self._setup_session(mock_session, [link])
@@ -979,7 +979,7 @@ class TestListIntegrityLinks:
             integrity_organization="testorg",
             source_import_type=ImportType.URL,
             staging_table_name="staging_org",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
         self._setup_session(mock_session, [link])
@@ -1017,7 +1017,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name=f"staging_{i}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             for i in range(5)
@@ -1055,7 +1055,7 @@ class TestListIntegrityLinks:
                 integrity_organization="testorg",
                 source_import_type=ImportType.URL,
                 staging_table_name=f"staging_{i}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 schedule_enabled=False,
             )
             for i in range(BATCH_SIZE + 1)
@@ -1102,7 +1102,7 @@ class TestListIntegrityLinksVisibility:
             integrity_organization=org,
             source_import_type=ImportType.URL,
             staging_table_name="staging_test",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
 
@@ -1746,7 +1746,7 @@ class TestPublicAccessComputation:
             integrity_owner="user0",
             integrity_organization="testorg",
             source_import_type=ImportType.EMPTY,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             schedule_enabled=False,
         )
         defaults.update(overrides)
@@ -2178,7 +2178,7 @@ def _joinable_link(title: str, final_table_name: str) -> IntegrityLink:
         source_import_type=ImportType.URL,
         final_table_name=final_table_name,
         is_reference_dataset=True,
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
         schedule_enabled=False,
     )
 

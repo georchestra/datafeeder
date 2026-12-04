@@ -85,7 +85,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             TaskRunInfo with task details
         """
-        pass
 
     @abstractmethod
     def trigger_process_task(
@@ -118,7 +117,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             TaskRunInfo with task details
         """
-        pass
 
     @abstractmethod
     def get_task_status(self, task_id: str, run_id: str) -> TaskRunInfo:
@@ -132,7 +130,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             TaskRunInfo with current task status
         """
-        pass
 
     @abstractmethod
     def get_task_logs(self, task_id: str, run_id: str) -> str:
@@ -146,7 +143,6 @@ class BaseTaskExecutor(ABC):
         Returns:
             Task logs as string
         """
-        pass
 
     @abstractmethod
     def get_task_note(self, task_id: str, run_id: str) -> str | None:
@@ -160,4 +156,3 @@ class BaseTaskExecutor(ABC):
         Returns:
             Note string if present, None otherwise
         """
-        pass

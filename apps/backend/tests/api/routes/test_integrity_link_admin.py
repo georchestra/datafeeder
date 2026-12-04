@@ -1,7 +1,7 @@
 """Tests for dataset export/import across platforms and ownership reassignment."""
 
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -275,7 +275,7 @@ class TestImportAttach:
         geoserver.layer_exists.return_value = True
         session = _session()
         metadata_service = _metadata_service()
-        retrieved_at = datetime(2026, 9, 25, 13, 37, tzinfo=timezone.utc)
+        retrieved_at = datetime(2026, 9, 25, 13, 37, tzinfo=UTC)
 
         result = await _import(
             IntegrityLinkImportRequest(link=_export(last_retrieval_timestamp=retrieved_at)),
