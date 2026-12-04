@@ -29,7 +29,6 @@ from src.core.db import data_engine
 from src.core.logging import get_logger
 from src.models.integrity_link import IntegrityLink
 from src.services.extract import get_sample
-from src.services.metadata_service import MetadataService
 
 logger = get_logger()
 
@@ -460,74 +459,3 @@ def get_metadata_suggestions(
     except Exception as e:
         logger.error(f"LLM metadata generation failed: {e}", exc_info=True)
         raise
-
-
-def generate_ai_metadata(
-    integrity_link: IntegrityLink,
-    settings: Settings,
-    data_source: LlmMetadataDataSource = LlmMetadataDataSource.STAGING,
-) -> None:
-    """Generate AI metadata for an integrity link and update GeoNetwork.
-
-    Soft failure: logs a warning on error, never raises.
-    No-op if AI_ENABLED=False or if the integrity link has no metadata_id.
-
-    Args:
-        integrity_link: IntegrityLink record
-        settings: Application settings
-        data_source: Which table to use for analysis (\"staging\" or \"final\")
-    """
-    if not settings.AI_ENABLED:
-        logger.info("AI metadata generation is disabled (AI_ENABLED=False) — skipping")
-        return
-
-    if not integrity_link.metadata_id:
-        logger.info(
-            f"IntegrityLink {integrity_link.id} has no metadata_id yet — skipping AI generation"
-        )
-        return
-
-    if data_source == LlmMetadataDataSource.FINAL:
-        if not integrity_link.final_table_name:
-            logger.warning(
-                f"IntegrityLink {integrity_link.id} has no final_table_name — skipping AI generation"
-            )
-            return
-    else:
-        if not integrity_link.staging_table_name:
-            logger.warning(
-                f"IntegrityLink {integrity_link.id} has no staging_table_name — skipping AI generation"
-            )
-            return
-
-    try:
-        # Generate metadata suggestions
-        result = get_metadata_suggestions(integrity_link, settings, data_source=data_source)
-
-        metadata_service = MetadataService(
-            gn_api_url=f"{settings.GEONETWORK_INTERNAL_URL}/srv/api",
-            datadir_path=settings.DATADIR_PATH,
-            credentials=(settings.GEONETWORK_USERNAME, settings.GEONETWORK_PASSWORD),
-            verify_tls=settings.GEONETWORK_VERIFY_TLS,
-        )
-        metadata_service.update_metadata(
-            metadata_uuid=str(integrity_link.metadata_id),
-            title=result.title,
-            abstract=result.abstract,
-            keywords=result.keywords,
-            topic_categories=result.topic_categories,
-            attribute_descriptions=result.attribute_descriptions,
-            temporal_extent=result.temporal_extent,
-            table_name=integrity_link.final_table_name or "",
-            generate_by_ai=True,
-        )
-        logger.info(
-            f"GeoNetwork metadata updated with AI fields for IntegrityLink {integrity_link.id}"
-        )
-    except Exception as e:
-        logger.warning(
-            "Failed to generate or update AI metadata for IntegrityLink %s: %s",
-            integrity_link.id,
-            e,
-            exc_info=True,
-        )

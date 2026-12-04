@@ -160,7 +160,6 @@ class TestAirflowTaskExecutor:
                 "last_retrieval_timestamp": retrieval_ts,
                 "target_schema": DEFAULT_DATA_SCHEMA,
                 "join_target": None,
-                "generate_metadata_with_ai": False,
             }
             assert result.task_id == "process_dag"
             assert result.run_id == "run-456"

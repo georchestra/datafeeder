@@ -98,7 +98,6 @@ class BaseTaskExecutor(ABC):
         last_retrieval_timestamp: datetime | None = None,
         target_schema: str = DEFAULT_DATA_SCHEMA,
         source: ProcessSource | None = None,
-        generate_metadata_with_ai: bool = False,
         join_target: JoinTarget | None = None,
     ) -> TaskRunInfo:
         """
@@ -113,7 +112,6 @@ class BaseTaskExecutor(ABC):
             failure_callback_url: URL to call on failure
             target_schema: PostgreSQL schema for the final table
             source: Source to re-ingest from, instead of an existing staging table
-            generate_metadata_with_ai: Whether AI metadata generation was requested
             join_target: Table joined by integrity_transformation.join, resolved by the caller
 
         Returns:

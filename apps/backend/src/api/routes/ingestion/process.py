@@ -1,4 +1,3 @@
-import concurrent.futures
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -27,7 +26,7 @@ from src.api.deps import (
     MetadataServiceDep,
 )
 from src.core.callback import build_callback_url
-from src.core.config import get_data_schema, get_settings, get_staging_schema
+from src.core.config import get_data_schema, get_staging_schema
 from src.core.db import data_engine
 from src.core.logging import get_logger
 from src.core.run_ids import make_manual_process_run_id
@@ -38,7 +37,6 @@ from src.models import (
 )
 from src.models.data_import import LastRunStatus
 from src.models.integrity_link import IntegrityLink
-from src.services.ai_service import generate_ai_metadata as generate_ai_metadata_with_llm
 from src.services.airflow_client import get_dag_run_api
 from src.services.executor_factory import get_task_executor
 from src.services.join_target import joins_geom, resolve_join_target
@@ -227,43 +225,9 @@ def process_staging_data(
                 detail="import.metadataPublication.error",
             )
 
-    # Generate AI metadata if requested (soft failure)
-    if request.generate_metadata_with_ai:
-        integrity_link.final_table_name = final_table_name
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(
-                    generate_ai_metadata_with_llm,
-                    integrity_link,
-                    get_settings(),
-                    request.ai_data_source,
-                )
-                future.result(timeout=120)  # 2 minutes
-            logger.info(f"AI metadata generation completed for IntegrityLink {integrity_link.id}")
-        except concurrent.futures.TimeoutError:
-            logger.warning(
-                "AI metadata generation timed out for IntegrityLink %s (>120s)",
-                integrity_link.id,
-            )
-        except Exception as e:
-            logger.warning(
-                "AI metadata generation failed for IntegrityLink %s: %s",
-                integrity_link.id,
-                e,
-                exc_info=True,
-            )
-
     # Persist all changes before triggering the DAG
     integrity_link.final_table_name = final_table_name
-    integrity_link.extra_config = {
-        **(integrity_link.extra_config or {}),
-        "generate_metadata_with_ai": request.generate_metadata_with_ai,
-    }
-    try:
-        session.commit()
-    except Exception:
-        session.rollback()
-        raise
+    session.commit()
     session.refresh(integrity_link)
 
     # Build callback parameters (no user info needed — metadata already created)
@@ -295,7 +259,6 @@ def process_staging_data(
             last_retrieval_timestamp=integrity_link.last_retrieval_timestamp,
             target_schema=target_schema,
             join_target=join_target,
-            generate_metadata_with_ai=request.generate_metadata_with_ai,
         )
 
         return ProcessResponse(
