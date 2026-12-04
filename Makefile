@@ -37,11 +37,14 @@ up: build-libs ## Start all services including Airflow, GeoServer and GeoNetwork
 up-no-airflow: build-libs ## Start all services including GeoServer and GeoNetwork using Docker Compose (no Airflow, replaced with the local executor)
 	docker compose --profile local-executor up -d --wait --build
 
+up-celery: build-libs ## Start all services including GeoServer and GeoNetwork using Docker Compose (no Airflow, replaced with Celery)
+	docker compose --profile celery up -d --wait --build
+
 down: ## Stop all services using Docker Compose
-	docker compose --profile airflow --profile local-executor down
+	docker compose --profile airflow --profile local-executor --profile celery down
 
 down-v: ## Stop all services and remove volumes using Docker Compose
-	docker compose --profile airflow --profile local-executor down -v
+	docker compose --profile airflow --profile local-executor --profile celery down -v
 
 # Override with BACKEND_RELOAD= to run the backend without auto-reload (CI)
 BACKEND_RELOAD ?= --reload --reload-dir ../../apps/backend --reload-dir ../../libs
@@ -57,10 +60,15 @@ run-backend-with-local-task-executor: install-python ## Run the backend applicat
 	DATAFEEDER_GDAL_DOCKER_EXEC_TARGET=datafeeder-gdal sh -c \
 	  'uv run alembic upgrade head && uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 $(BACKEND_RELOAD)'
 
+run-backend-with-celery-task-executor: install-python ## Run the backend application, sending tasks to the Celery worker (make up-celery)
+	cd apps/backend && \
+	DATAFEEDER_CONFIG="$(CURDIR)/apps/backend/datafeeder.env" BACKEND_INTERNAL_URL="http://localhost:8000" TASK_EXECUTOR=CELERY sh -c \
+	  'uv run alembic upgrade head && uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 $(BACKEND_RELOAD)'
+
 docs-serve: ## Serve the documentation locally with live-reload (http://127.0.0.1:8000)
 	uv run --with-requirements mkdocs_requirements.txt mkdocs serve
 
 docs-build: ## Build the static documentation site into ./site
 	uv run --with-requirements mkdocs_requirements.txt mkdocs build
 
-.PHONY: default help install-python fix-and-check-all-python build-libs up up-no-airflow down down-v run-backend docs-serve docs-build
+.PHONY: default help install-python fix-and-check-all-python build-libs up up-no-airflow up-celery down down-v run-backend run-backend-with-celery-task-executor docs-serve docs-build

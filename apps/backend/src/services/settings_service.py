@@ -31,8 +31,9 @@ class SettingsService:
             projections = []
 
         enabled_features: list[str] = []
-        if self._settings.TASK_EXECUTOR == TaskExecutorType.AIRFLOW:
+        if self._settings.TASK_EXECUTOR in (TaskExecutorType.AIRFLOW, TaskExecutorType.CELERY):
             enabled_features.append("scheduling")
+        if self._settings.TASK_EXECUTOR == TaskExecutorType.AIRFLOW:
             enabled_features.append("events")
 
         settings_dict: dict[str, Any] = {

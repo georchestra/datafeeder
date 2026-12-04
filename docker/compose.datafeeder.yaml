@@ -56,6 +56,40 @@ services:
     volumes:
       - /tmp/:/tmp:rw
 
+  # CELERY task executor (`make up-celery`, then `make run-backend-with-celery-task-
+  # executor`): Redis broker, and a worker and beat built on the backend image with GDAL.
+  # Host networking, like datafeeder-gdal, to reach datadb and the host-run backend the
+  # same way it does (localhost, see datafeeder.env).
+  redis:
+    profiles:
+      - celery
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+
+  celery-worker: &celery
+    profiles:
+      - celery
+    build:
+      context: ../
+      dockerfile: ./apps/backend/Dockerfile
+      target: local-executor
+    network_mode: host
+    depends_on:
+      - redis
+    command: ["/app/.venv/bin/celery", "-A", "src.services.executors.celery_app", "worker", "--loglevel=INFO"]
+    environment:
+      - DATAFEEDER_CONFIG=/etc/datafeeder/datafeeder.env
+      - TASK_EXECUTOR=CELERY
+      - BACKEND_INTERNAL_URL=http://localhost:8000
+    volumes:
+      - ../apps/backend/datafeeder.env:/etc/datafeeder/datafeeder.env:ro
+      - /tmp/:/tmp:rw
+
+  celery-beat:
+    <<: *celery
+    command: ["/app/.venv/bin/celery", "-A", "src.services.executors.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+
   datadb:
     image: postgis/postgis:18-3.6
     ports:

@@ -23,9 +23,20 @@ export class IntlinkNavService {
   private translate = inject(TranslateService)
   private readonly router = inject(Router)
 
+  readonly schedulingEnabled = computed(() =>
+    this.settingsService.isFeatureEnabled('scheduling')
+  )
+  readonly eventsEnabled = computed(() =>
+    this.settingsService.isFeatureEnabled('events')
+  )
+
   readonly accessibleRoutes = computed((): IntlinkRoute[] => {
     const routes: IntlinkRoute[] = ['edit']
-    if (this.store.isRemoteDataset() && this.store.isOwnerOrAdmin())
+    if (
+      this.schedulingEnabled() &&
+      this.store.isRemoteDataset() &&
+      this.store.isOwnerOrAdmin()
+    )
       routes.push('recurrence')
     if (this.store.isOwnerOrAdmin()) routes.push('authorizations')
     return routes

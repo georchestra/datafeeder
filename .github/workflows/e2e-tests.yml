@@ -42,6 +42,10 @@ jobs:
             stack_target: up-no-airflow
             backend_target: run-backend-with-local-task-executor
             compose_profile: local-executor
+          - executor: celery
+            stack_target: up-celery
+            backend_target: run-backend-with-celery-task-executor
+            compose_profile: celery
           - executor: airflow
             stack_target: up
             backend_target: run-backend
