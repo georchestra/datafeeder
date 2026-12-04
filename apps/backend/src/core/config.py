@@ -178,6 +178,10 @@ class Settings(BaseSettings):
     # Task Executor Configuration (AIRFLOW)
     TASK_EXECUTOR: TaskExecutorType = TaskExecutorType.AIRFLOW
 
+    # Celery configuration (TASK_EXECUTOR=CELERY)
+    CELERY_BROKER_URL: str = "redis://localhost:6379/0"
+    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
+
     # Airflow configuration
     AIRFLOW_INTERNAL_URL: str = "http://localhost:8081/airflow"
     AIRFLOW_USERNAME: str = "airflow"
