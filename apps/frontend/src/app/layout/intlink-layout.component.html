@@ -50,8 +50,9 @@
         </div>
       </a>
 
-      <!-- Recurrence — remote datasets only, owner/admin only -->
-      @if (store.isRemoteDataset() && store.isOwnerOrAdmin()) {
+      <!-- Recurrence — hidden without the scheduling feature; remote datasets only, owner/admin only -->
+      @if (navService.schedulingEnabled()) { @if (store.isRemoteDataset() &&
+      store.isOwnerOrAdmin()) {
       <a
         [routerLink]="['recurrence']"
         routerLinkActive="bg-secondary-darker text-white"
@@ -84,7 +85,7 @@
         ></ng-icon>
         {{ 'sidebar.recurrence' | translate }}
       </span>
-      }
+      } }
 
       <!-- Authorizations — owner/admin only -->
       @if (store.isOwnerOrAdmin()) {
@@ -105,9 +106,9 @@
       </span>
       }
 
-      <!-- Events — outside the tunnel; disabled for empty/prefilled datasets, owner/admin only otherwise -->
-      @if (store.isEmptyDataset() || store.isPrefilledDataset() ||
-      !store.isOwnerOrAdmin()) {
+      <!-- Events — hidden without the events feature; outside the tunnel; disabled for empty/prefilled datasets, owner/admin only otherwise -->
+      @if (navService.eventsEnabled()) { @if (store.isEmptyDataset() ||
+      store.isPrefilledDataset() || !store.isOwnerOrAdmin()) {
       <span
         class="flex items-center gap-2 cursor-not-allowed rounded-md px-3 py-2 text-base text-gray-400"
         [title]="
@@ -130,7 +131,7 @@
         <ng-icon name="iconoirListSelect" size="18" class="shrink-0"></ng-icon>
         {{ 'sidebar.eventsAndStatuses' | translate }}
       </a>
-      }
+      } }
     </div>
   </nav>
 
