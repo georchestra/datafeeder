@@ -218,8 +218,6 @@
   "metadata.ai.confirmOverwrite.cancel": "Cancel",
   "metadata.ai.confirmLeave.title": "AI generation in progress",
   "metadata.ai.confirmLeave.message": "The AI is still generating the metadata of this dataset. If you leave now, its result will be lost.",
-  "metadata.ai.success": "Metadata generated successfully! The fields have been updated.",
-  "metadata.ai.error": "Error generating metadata with AI. Please try again.",
   "quickImport.modeEmpty": "Create a dataset without data",
   "quickImport.modeWithData": "Create a dataset with data",
   "recurrence.everyMinuteWarning": "The processing will run every minute. Do you want to continue?",

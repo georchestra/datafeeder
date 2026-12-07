@@ -6,6 +6,4 @@ export interface OperationToast {
   id: string
   translationKey: string
   type: 'error' | 'info' | 'ai'
-  customIcon?: string
-  customColor?: 'primary' | 'secondary'
 }

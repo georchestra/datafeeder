@@ -26,7 +26,6 @@ import { OperationToastStore } from '../../core/stores/operation-toast.store'
 import { AiGenerationStore } from '../../core/stores/ai-generation.store'
 import { marker } from '@biesbjerg/ngx-translate-extract-marker'
 
-marker('footer.aiGeneratingMetadata')
 marker('footer.ai.rewriteAndImprove')
 marker('footer.ai.rewriteAndImprove.hint')
 marker('footer.ai.regenerate')

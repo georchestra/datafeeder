@@ -218,8 +218,6 @@
   "metadata.ai.confirmOverwrite.cancel": "Cancelar",
   "metadata.ai.confirmLeave.title": "Generación con IA en curso",
   "metadata.ai.confirmLeave.message": "La IA todavía está generando los metadatos de este conjunto de datos. Si sale ahora, se perderá su resultado.",
-  "metadata.ai.success": "¡Metadatos generados con éxito! Los campos han sido actualizados.",
-  "metadata.ai.error": "Error al generar metadatos con IA. Por favor, inténtelo de nuevo.",
   "quickImport.modeEmpty": "",
   "quickImport.modeWithData": "",
   "recurrence.everyMinuteWarning": "",
