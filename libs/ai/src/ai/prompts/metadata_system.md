@@ -129,9 +129,6 @@ They become your **primary factual source**. You MUST:
 - Do not choose duplicate keywords
 - Do not add keywords ! Every keyword must be contained in the model provided by validation tool
 
-
-{attribute_descriptions_instructions}
-
 ---
 
 ## Field: `topic_categories`

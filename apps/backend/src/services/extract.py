@@ -3,9 +3,24 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from ai.metadata_generator_models import AttributeInfo
+from ai.utils import pg_type_to_iso19110  # type: ignore[import-untyped]
+from data_manipulation.constants import DEFAULT_GEOMETRY_COLUMN
 from data_manipulation.models import IntegrityTransformation
 from data_manipulation.transformation.filter_sql import build_sql_column_ops
-from sqlalchemy import Column, ColumnElement, MetaData, Table, desc, func, select
+from sqlalchemy import (
+    Column,
+    ColumnElement,
+    MetaData,
+    Table,
+    Text,
+    cast,
+    desc,
+    distinct,
+    func,
+    select,
+)
+from sqlalchemy.types import NullType
 
 from src.core.config import get_data_schema, get_staging_schema
 from src.core.db import data_engine
@@ -15,6 +30,8 @@ from src.models.integrity_link import IntegrityLink
 NUMERIC_TYPES = [int, float, Decimal]
 DATE_TYPES = [date, datetime]
 SAMPLE_LIMIT = 5
+# Above, a column is not an enumeration and its values are not listed in the catalogue
+MAX_LISTED_VALUES = 20
 # Technical columns of the final table, irrelevant for the dataset description
 _FINAL_EXCLUDED_COLUMNS = {"id_datafeeder"}
 
@@ -102,10 +119,15 @@ def format_stats(cols: Sequence[Column[Any]], stats: Mapping[Any, Any]) -> str:
     return "\n".join(lines)
 
 
-def get_sample(
-    integrity_link: IntegrityLink, final: bool = False, limit: int = SAMPLE_LIMIT
-) -> str:
-    """Summarize the table columns for the LLM: statistics and most frequent values."""
+def _get_select_columns(
+    integrity_link: IntegrityLink, final: bool
+) -> tuple[list[Column[Any]], list[ColumnElement[Any]], dict[str, str]]:
+    """Columns and filters of the staging table as transformed, or of the final table.
+
+    Returns:
+        Tuple of (select_cols, where_clauses, new_names) where new_names maps a staging
+        column name to its name once published
+    """
     config: IntegrityTransformation | None = None
     if integrity_link.integrity_transformation:
         try:
@@ -129,9 +151,19 @@ def get_sample(
     if not final:
         columns = config.columns if config and config.columns else []
         select_cols, where_clauses = build_sql_column_ops(columns, table)
+        new_names = {c.original_name: c.new_name for c in columns if c.new_name}
     else:
         select_cols = [c for c in table.columns if c.name not in _FINAL_EXCLUDED_COLUMNS]
         where_clauses = []
+        new_names = {}
+    return select_cols, where_clauses, new_names
+
+
+def get_sample(
+    integrity_link: IntegrityLink, final: bool = False, limit: int = SAMPLE_LIMIT
+) -> str:
+    """Summarize the table columns for the LLM: statistics and most frequent values."""
+    select_cols, where_clauses, _ = _get_select_columns(integrity_link, final)
 
     # Columns without a python type (e.g. geometry) are left out
     numeric_cols = [col for col in select_cols if get_python_type(col) in NUMERIC_TYPES]
@@ -152,3 +184,57 @@ def get_sample(
             get_sample_table(other_cols, where_clauses, limit),
         ]
     )
+
+
+def get_attribute_catalog(
+    integrity_link: IntegrityLink, final: bool = False, max_values: int = MAX_LISTED_VALUES
+) -> list[AttributeInfo]:
+    """Feature catalogue of the table, read from the data without any LLM.
+
+    Gives the ISO 19110 type of every column, and the listed values of the columns with few
+    distinct values. Two queries in all, whatever the number of columns. The descriptions
+    are left empty.
+    """
+    select_cols, where_clauses, new_names = _get_select_columns(integrity_link, final)
+    # Not an attribute; its type is not even known to SQLAlchemy, without geoalchemy2
+    select_cols = [col for col in select_cols if col.name != DEFAULT_GEOMETRY_COLUMN]
+    catalog = [
+        AttributeInfo(
+            name=new_names.get(col.name, col.name), type=pg_type_to_iso19110(str(col.type))
+        )
+        for col in select_cols
+    ]
+
+    # Numbers and dates are measures, not enumerations, and unknown types (e.g. another
+    # geometry column) are left out. The values are compared as text, since some types
+    # have no equality operator (e.g. json)
+    profiled = [
+        (i, col)
+        for i, col in enumerate(select_cols)
+        if not isinstance(col.type, NullType)
+        and get_python_type(col) not in NUMERIC_TYPES + DATE_TYPES
+    ]
+    if not profiled:
+        return catalog
+    stats_query = select(
+        *(func.count(distinct(cast(col, Text))).label(f"distinct_{i}") for i, col in profiled),
+        *(func.count(col).label(f"count_{i}") for i, col in profiled),
+    ).where(*where_clauses)
+    with data_engine.begin() as tr:
+        stats = tr.execute(stats_query).mappings().one()
+
+    # Values all different are not an enumeration (e.g. names in a small table)
+    listed = [
+        (i, col)
+        for i, col in profiled
+        if 0 < stats[f"distinct_{i}"] <= max_values and stats[f"distinct_{i}"] < stats[f"count_{i}"]
+    ]
+    if listed:
+        values_query = select(
+            *(func.array_agg(distinct(cast(col, Text))).label(f"values_{i}") for i, col in listed)
+        ).where(*where_clauses)
+        with data_engine.begin() as tr:
+            values = tr.execute(values_query).mappings().one()
+        for i, _ in listed:
+            catalog[i].values = [str(v) for v in values[f"values_{i}"] if v is not None]
+    return catalog

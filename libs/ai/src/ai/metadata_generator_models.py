@@ -26,18 +26,32 @@ class LlmMetadataDataSource(str, Enum):
 
 
 class AttributeInfo(BaseModel):
-    """Description of a single dataset attribute/column.
+    """Feature catalogue entry of a dataset attribute/column.
 
-    Note: string max_length limits are intentionally added to help control LLM token usage.
+    Only the description comes from the LLM, the rest is read from the data.
     """
 
-    name: str = Field(max_length=256, description="Column name")
-    type: str = Field(
-        max_length=256, description="ISO 19110 type (e.g. integer, string (50), GM_Point)"
-    )
+    name: str = Field(description="Column name")
+    type: str = Field(description="ISO 19110 type (e.g. integer, string (50), GM_Point)")
     description: str = Field(
-        max_length=256, description="Human-readable description of the column in French"
+        default="", description="Human-readable description of the column in French"
     )
+    values: list[str] | None = Field(
+        default=None, description="Listed values, for a column with few distinct values"
+    )
+
+
+class AttributeDescription(BaseModel):
+    """Note: string max_length limits are intentionally added to help control LLM token usage."""
+
+    name: str = Field(max_length=256, description="Exact column name")
+    description: str = Field(
+        max_length=256, description="Concise description of the column content in French"
+    )
+
+
+class AttributeDescriptions(BaseModel):
+    attributes: list[AttributeDescription]
 
 
 class TemporalExtent(BaseModel):

@@ -248,6 +248,29 @@ export class AiGenerateButtonComponent {
               ? { start: new Date(start), end: new Date(end) }
               : { start: new Date(start) }
           ])
+        const attributes = generatedMetadata.attribute_descriptions
+        if (fields.attributeTables && attributes?.length) {
+          // Keep the name and description of the existing feature type, if any
+          const featureType =
+            'featureTypeDescriptions' in currentRecord
+              ? currentRecord.featureTypeDescriptions?.[0]
+              : undefined
+          this.editor.updateRecordField('featureTypeDescriptions', [
+            {
+              ...featureType,
+              name:
+                featureType?.name ||
+                this.store.integrityLink()?.final_table_name ||
+                '',
+              attributes: attributes.map((attribute) => ({
+                name: attribute.name,
+                type: attribute.type,
+                description: attribute.description || undefined,
+                values: attribute.values?.map((value) => ({ value }))
+              }))
+            }
+          ])
+        }
 
         this.operationToastStore.addAISuccess(
           'info.operation.aiMetadataGeneration'

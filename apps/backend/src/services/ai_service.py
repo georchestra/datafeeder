@@ -1,9 +1,14 @@
 """Service for AI-based metadata generation."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from ai.metadata_generator import MAX_KEYWORDS_PER_THESAURUS, generate_metadata
+from ai.metadata_generator import (
+    MAX_KEYWORDS_PER_THESAURUS,
+    describe_attributes,
+    generate_metadata,
+)
 from ai.metadata_generator_models import (
     GeneratedMetadata,
     LlmMetadataDataSource,
@@ -28,7 +33,7 @@ from src.core.config import Settings, get_data_schema, get_staging_schema
 from src.core.db import data_engine
 from src.core.logging import get_logger
 from src.models.integrity_link import IntegrityLink
-from src.services.extract import get_sample
+from src.services.extract import get_attribute_catalog, get_sample
 
 logger = get_logger()
 
@@ -417,6 +422,14 @@ def get_metadata_suggestions(
         raise
 
     try:
+        attribute_catalog = get_attribute_catalog(
+            integrity_link, final=data_source == LlmMetadataDataSource.FINAL
+        )
+    except Exception as e:
+        logger.warning(f"Could not build the attribute catalogue: {e}", exc_info=True)
+        attribute_catalog = []
+
+    try:
         gn_api = GnApi(
             api_url=f"{settings.GEONETWORK_INTERNAL_URL}/srv/api",
             credentials=Credentials(settings.GEONETWORK_USERNAME, settings.GEONETWORK_PASSWORD),
@@ -436,27 +449,45 @@ def get_metadata_suggestions(
         all_kw = _fetch_keywords_from_geonetwork(gn_api, allowed_thesaurus)
         topics = _fetch_topic_categories_from_geonetwork(gn_api)
 
-    try:
-        result = generate_metadata(
-            table_name=table_name_for_llm,
+    # The attributes are described apart, in parallel with the other metadata
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        descriptions_future = executor.submit(
+            describe_attributes,
+            title=integrity_link.integrity_title or table_name_for_llm,
             column_names=columns,
-            column_types=column_types,
-            raw_sample=raw_sample,
             llm=llm,
-            title=integrity_link.integrity_title,
-            extra_context=extra_context or None,
-            sample_rows=sample_rows or None,
-            bbox=bbox,
-            keywords=all_kw,
-            topic_categories=topics,
-            system_prompt_path=system_prompt_path,
-            human_prompt_path=human_prompt_path,
-            mode=mode,
-            current_values=current_values if mode == LlmMetadataMode.REWRITE else None,
-            generate_attribute_descriptions=settings.AI_GENERATE_ATTRIBUTE_DESCRIPTIONS,
+            column_types=column_types,
+            sample_rows=sample_rows,
         )
+        try:
+            result = generate_metadata(
+                table_name=table_name_for_llm,
+                column_names=columns,
+                column_types=column_types,
+                raw_sample=raw_sample,
+                llm=llm,
+                title=integrity_link.integrity_title,
+                extra_context=extra_context or None,
+                sample_rows=sample_rows or None,
+                bbox=bbox,
+                keywords=all_kw,
+                topic_categories=topics,
+                system_prompt_path=system_prompt_path,
+                human_prompt_path=human_prompt_path,
+                mode=mode,
+                current_values=current_values if mode == LlmMetadataMode.REWRITE else None,
+            )
+        except Exception as e:
+            logger.error(f"LLM metadata generation failed: {e}", exc_info=True)
+            raise
 
-        return result
-    except Exception as e:
-        logger.error(f"LLM metadata generation failed: {e}", exc_info=True)
-        raise
+        descriptions: dict[str, str] = {}
+        try:
+            descriptions = descriptions_future.result()
+        except Exception as e:
+            logger.warning(f"LLM attribute descriptions failed: {e}", exc_info=True)
+
+    for attribute in attribute_catalog:
+        attribute.description = descriptions.get(attribute.name, "")
+    result.attribute_descriptions = attribute_catalog or None
+    return result

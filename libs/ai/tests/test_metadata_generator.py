@@ -3,13 +3,13 @@
 import json
 from typing import Any
 
-import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from ai.metadata_generator import (
     _MAX_PROMPT_KEYWORDS,  # pyright: ignore[reportPrivateUsage]
+    describe_attributes,
     format_bbox_for_prompt,
     format_column_headers,
     format_current_abstract_for_prompt,
@@ -350,18 +350,15 @@ class TestGenerateMetadata:
         assert '"Languages"' in prompts[1]
         assert "name" in prompts[1]
 
-    @pytest.mark.parametrize("enabled", [False, True])
-    def test_attribute_descriptions_setting(self, enabled: bool) -> None:
-        """Attribute descriptions are asked to the LLM only when enabled: their output grows
-        with the number of columns and slows down the generation a lot."""
+    def test_attributes_left_out_of_the_main_call(self) -> None:
+        """The attributes are described by describe_attributes: their output grows with the
+        number of columns and would slow down the main generation a lot."""
         schemas: list[dict[str, Any]] = []
-        prompts: list[str] = []
 
         class StructuredChatModel(FakeListChatModel):
             def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
                 def answer(prompt: Any) -> Any:
                     schemas.append(convert_to_openai_tool(schema, strict=True))
-                    prompts.append(prompt.to_string())
                     return schema(
                         title="Rivers",
                         abstract="Rivers of the area.",
@@ -378,9 +375,46 @@ class TestGenerateMetadata:
             keywords=_thesaurus("français", title="Languages"),
             topic_categories=["inlandWaters"],
             keyword_strategy=KwStrategy.STRUCTURED,
-            generate_attribute_descriptions=enabled,
         )
         assert result.title == "Rivers"
-        properties = schemas[0]["function"]["parameters"]["properties"]
-        assert ("attribute_descriptions" in properties) is enabled
-        assert ("## Field: `attribute_descriptions`" in prompts[0]) is enabled
+        assert "attribute_descriptions" not in schemas[0]["function"]["parameters"]["properties"]
+
+
+class TestDescribeAttributes:
+    """Tests for describe_attributes."""
+
+    def test_columns_described_in_batches(self) -> None:
+        """Each batch only carries its own columns and sample values; a failed batch and
+        the names the LLM made up are left out."""
+        prompts: list[str] = []
+
+        class StructuredChatModel(FakeListChatModel):
+            def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
+                def answer(prompt: Any) -> Any:
+                    text = prompt.to_string()
+                    prompts.append(text)
+                    if "code_insee" in text:
+                        raise ValueError("LLM error")
+                    return schema(
+                        attributes=[
+                            {"name": "nom", "description": "Nom de la commune"},
+                            {"name": "made_up", "description": "Colonne inventée"},
+                        ]
+                    )
+
+                return RunnableLambda(answer)
+
+        result = describe_attributes(
+            title="Communes",
+            column_names=["nom", "population", "code_insee"],
+            llm=StructuredChatModel(responses=[]),
+            column_types={"nom": "string", "population": "integer"},
+            sample_rows=[{"nom": "Lyon", "population": 522250, "code_insee": "69123"}],
+            batch_size=2,
+        )
+        assert result == {"nom": "Nom de la commune"}
+        assert len(prompts) == 2
+        batch_prompt = next(p for p in prompts if "nom (string)" in p)
+        assert "population (integer)" in batch_prompt
+        assert "Lyon, 522250" in batch_prompt
+        assert "69123" not in batch_prompt

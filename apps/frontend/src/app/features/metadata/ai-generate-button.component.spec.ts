@@ -220,6 +220,50 @@ describe('AiGenerateButtonComponent', () => {
       )
     })
 
+    it('should fill the feature catalogue with the generated attributes', async () => {
+      mockStore.integrityLink = vi
+        .fn()
+        .mockReturnValue({ final_table_name: 'communes' })
+      mockApi.invoke.mockResolvedValue({
+        title: 'Generated Title',
+        abstract: 'Generated abstract.',
+        keywords: [],
+        topic_categories: [],
+        attribute_descriptions: [
+          {
+            name: 'type',
+            type: 'string',
+            description: 'Type de commune',
+            values: ['village', 'ville']
+          },
+          { name: 'population', type: 'integer', description: '' }
+        ]
+      })
+      await component.onGenerateWithAI('regenerate')
+      expect(mockEditorFacade.updateRecordField).toHaveBeenCalledWith(
+        'featureTypeDescriptions',
+        [
+          {
+            name: 'communes',
+            attributes: [
+              {
+                name: 'type',
+                type: 'string',
+                description: 'Type de commune',
+                values: [{ value: 'village' }, { value: 'ville' }]
+              },
+              {
+                name: 'population',
+                type: 'integer',
+                description: undefined,
+                values: undefined
+              }
+            ]
+          }
+        ]
+      )
+    })
+
     it('should show success toast after generation', async () => {
       await component.onGenerateWithAI('regenerate')
       expect(mockToastStore.addAISuccess).toHaveBeenCalledWith(

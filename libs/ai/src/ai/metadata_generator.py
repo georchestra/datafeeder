@@ -13,6 +13,7 @@ from pydantic import BaseModel, create_model
 from pydantic.json_schema import SkipJsonSchema
 
 from ai.metadata_generator_models import (
+    AttributeDescriptions,
     AttributeInfo,
     GeneratedMetadata,
     KwStrategy,
@@ -29,6 +30,14 @@ _MAX_PROMPT_ABSTRACT_CHARS = 2048
 _MAX_PROMPT_KEYWORDS_CHARS = 16384
 _MAX_PROMPT_TOPICS_CHARS = 512
 _MAX_PROMPT_EXTRA_CONTEXT_CHARS = 1024
+ATTRIBUTE_BATCH_SIZE = 25
+
+# The attributes are left out of the main LLM call, see describe_attributes
+_LlmMetadata = create_model(
+    "GeneratedMetadataWithoutAttributes",
+    __base__=GeneratedMetadata,
+    attribute_descriptions=(SkipJsonSchema[list[AttributeInfo] | None], None),
+)
 
 
 def _truncate_text(value: str, max_chars: int) -> str:
@@ -173,7 +182,6 @@ def generate_metadata(
     current_values: dict[str, Any] | None = None,
     keyword_strategy: KwStrategy = KwStrategy.STAGED,
     raw_sample: str | None = None,
-    generate_attribute_descriptions: bool = False,
 ) -> GeneratedMetadata:
     """Generate dataset metadata using an LLM.
 
@@ -193,8 +201,6 @@ def generate_metadata(
         system_prompt_path: Path to a custom system prompt file (optional)
         human_prompt_path: Path to a custom human prompt file (optional)
         keyword_strategy: prompted, structured, staged
-        generate_attribute_descriptions: Ask the LLM to describe each column. Costly on
-            tables with many columns: the output grows with the number of columns
 
     Returns:
         GeneratedMetadata with title, abstract, keywords and topic_categories
@@ -206,15 +212,6 @@ def generate_metadata(
         [("system", system_prompt), ("human", human_prompt)]
     )
 
-    output_model: type[GeneratedMetadata] = GeneratedMetadata
-    if not generate_attribute_descriptions:
-        # Removed from the output schema, so that the LLM does not generate it
-        output_model = create_model(
-            "GeneratedMetadataWithoutAttributes",
-            __base__=GeneratedMetadata,
-            attribute_descriptions=(SkipJsonSchema[list[AttributeInfo] | None], None),
-        )
-
     inputs: dict[str, str] = {
         "title": format_title_for_prompt(table_name, title, current_values),
         "columns_with_types": format_column_headers(column_names, column_types),
@@ -224,11 +221,6 @@ def generate_metadata(
         "current_keywords": format_current_keywords_for_prompt(current_values),
         "current_topics": format_current_topics_for_prompt(current_values),
         "extra_context": format_extra_context_for_prompt(extra_context),
-        "attribute_descriptions_instructions": (
-            load_prompt(default="metadata_attribute_descriptions.md")
-            if generate_attribute_descriptions
-            else ""
-        ),
         "mode_instruction": (
             "REWRITE — improve, rephrase and enrich the existing values if provided above. "
             "Keep the meaning but make them clearer, more professional and more complete."
@@ -246,7 +238,6 @@ def generate_metadata(
                 keywords,
                 topic_categories,
                 keyword_strategy,
-                output_model,
             )
             if result is not None:
                 return result
@@ -258,7 +249,7 @@ def generate_metadata(
             )
 
     # convert pydantic model to system input prompt
-    parser = PydanticOutputParser(pydantic_object=output_model)
+    parser = PydanticOutputParser(pydantic_object=_LlmMetadata)
     prompt = prompt_template.partial(format_instructions=parser.get_format_instructions())
     chain = prompt | llm | parser
     return chain.invoke(
@@ -269,6 +260,49 @@ def generate_metadata(
             "topics": format_topics_for_prompt(topic_categories),
         }
     )
+
+
+def describe_attributes(
+    title: str,
+    column_names: list[str],
+    llm: BaseChatModel,
+    column_types: dict[str, str] | None = None,
+    sample_rows: list[dict[str, object]] | None = None,
+    batch_size: int = ATTRIBUTE_BATCH_SIZE,
+) -> dict[str, str]:
+    """Ask the LLM for a description of each column, apart from the other metadata.
+
+    The output grows with the number of columns: the columns are sent in batches run in
+    parallel, so that a wide table does not take much longer than a narrow one.
+
+    Returns:
+        Mapping of column name → description, without the columns the LLM did not describe
+    """
+    prompt = ChatPromptTemplate.from_template(load_prompt(default="metadata_attributes.md"))
+    chain = prompt | llm.with_structured_output(AttributeDescriptions, strict=True)
+    batches = [column_names[i : i + batch_size] for i in range(0, len(column_names), batch_size)]
+    results = chain.batch(
+        [
+            {
+                "title": _truncate_text(title, _MAX_PROMPT_TITLE_CHARS),
+                "columns": format_column_headers(batch, column_types),
+                "sample": format_sample(
+                    [{name: row.get(name, "") for name in batch} for row in sample_rows or []]
+                ),
+            }
+            for batch in batches
+        ],
+        return_exceptions=True,
+    )
+
+    descriptions: dict[str, str] = {}
+    for batch, result in zip(batches, results, strict=True):
+        # An exception, or None when the model answered without calling the output tool
+        if not isinstance(result, AttributeDescriptions):
+            logger.warning("No attribute descriptions for columns %s: %s", batch, result)
+            continue
+        descriptions.update({a.name: a.description for a in result.attributes if a.name in batch})
+    return descriptions
 
 
 def _invoke_structured(
@@ -291,7 +325,6 @@ def _generate_structured(
     keywords: dict[str, Thesaurus],
     topic_categories: list[str],
     keyword_strategy: KwStrategy,
-    output_model: type[GeneratedMetadata],
 ) -> GeneratedMetadata | None:
     """Generate metadata with the allowed topics and keywords mapped as enums in the output tool.
 
@@ -327,7 +360,7 @@ def _generate_structured(
     # override Pydantic model to use custom categories (enums)
     TemplatedModel = create_model(
         "TemplatedModel",
-        __base__=output_model,
+        __base__=_LlmMetadata,
         topic_categories=list[InspireCategories],
         keywords=list[KWCategories],
     )

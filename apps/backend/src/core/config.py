@@ -270,8 +270,6 @@ class Settings(BaseSettings):
     AI_METADATA_HUMAN_PROMPT_FILE: str = ""
     AI_METADATA_SAMPLE_LIMIT: int = 5
     AI_METADATA_TEMPERATURE: float = 0
-    # One description per column: slows down generation a lot on tables with many columns
-    AI_GENERATE_ATTRIBUTE_DESCRIPTIONS: bool = False
     # Comma-separated ids of the GeoNetwork thesauruses the LLM may pick keywords from
     AI_ALLOWED_THESAURUS: str = "external.theme.httpinspireeceuropaeutheme-theme"
 
