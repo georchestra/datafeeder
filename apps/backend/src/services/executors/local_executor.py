@@ -62,7 +62,7 @@ _PROCESS_DAG_ID = "process_dag"
 # executor`). Empty disables the wrapper: ogr2ogr must then already be on PATH.
 _GDAL_DOCKER_EXEC_TARGET = os.getenv("DATAFEEDER_GDAL_DOCKER_EXEC_TARGET", "")
 _OGR2OGR_WRAPPER_DIR = os.path.join(tempfile.gettempdir(), "datafeeder-gdal-wrapper")
-_WRAPPED_GDAL_BINARIES = ("ogr2ogr", "ogrinfo")
+_WRAPPED_GDAL_BINARIES = ("ogr2ogr", "ogrinfo", "gdalmanage")
 
 
 @dataclass
@@ -80,7 +80,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
         self._pool: Executor = ThreadPoolExecutor(thread_name_prefix="local-task-callback")
 
     def _install_ogr2ogr_docker_wrapper(self) -> None:
-        """Make the `ogr2ogr`/`ogrinfo` calls in data_manipulation.ingestion reach the
+        """Make the GDAL calls (`_WRAPPED_GDAL_BINARIES`) in data_manipulation.ingestion reach the
         `datafeeder-gdal` sidecar container via `docker exec` instead of a local binary.
 
         Written under the system temp dir (not /usr/local/bin) so it works without root/

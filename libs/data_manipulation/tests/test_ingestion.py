@@ -2,7 +2,8 @@
 
 ``ogr2ogr``/GDAL is not installed in the unit-test environment, so every test
 mocks ``subprocess.run`` (and the network helpers) and asserts on the command
-that *would* be executed.  ``ogrinfo`` is stubbed out by the ``layers`` fixture.
+that *would* be executed.  ``ogrinfo`` is stubbed out by the ``layers`` fixture,
+``gdalmanage`` by the ``driver`` fixture.
 Full integration runs in the Docker image.
 """
 
@@ -22,7 +23,9 @@ from sqlalchemy.engine import Engine
 from data_manipulation.ingestion import (
     _build_pg_connection_string,  # type: ignore[reportPrivateUsage]
     _detect_shapefile_encoding,  # type: ignore[reportPrivateUsage]
+    _identify_driver,  # type: ignore[reportPrivateUsage]
     _list_layers,  # type: ignore[reportPrivateUsage]
+    _looks_like_json,  # type: ignore[reportPrivateUsage]
     _normalize_oapif_url,  # type: ignore[reportPrivateUsage]
     _resolve_zip_source,  # type: ignore[reportPrivateUsage]
     _select_layer,  # type: ignore[reportPrivateUsage]
@@ -48,6 +51,17 @@ def drop_staging_fid() -> Iterator[MagicMock]:
         yield mock
 
 
+@pytest.fixture(autouse=True)
+def driver() -> Iterator[MagicMock]:
+    """Stand in for gdalmanage, on a source no driver recognizes and that is not JSON;
+    TestIdentifyDriver calls the imported original."""
+    with (
+        patch("data_manipulation.ingestion._identify_driver", return_value=None) as mock,
+        patch("data_manipulation.ingestion._looks_like_json", return_value=False),
+    ):
+        yield mock
+
+
 @pytest.fixture
 def engine() -> Engine:
     # Engine creation does not open a connection; safe to use a fake URL.
@@ -59,8 +73,8 @@ def source_engine() -> Engine:
     return create_engine("postgresql://srcuser:srcpass@srchost:5433/srcdb")
 
 
-def _completed() -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(args=["ogr2ogr"], returncode=0, stdout="", stderr="")
+def _completed(stdout: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=["ogr2ogr"], returncode=0, stdout=stdout, stderr="")
 
 
 class TestPgConnectionString:
@@ -516,6 +530,15 @@ class TestUrlDownloadIsStreamed:
 
 
 class TestIngestFileWithOgr2ogr:
+    @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_plain_json_is_rejected_before_ogr2ogr(
+        self, mock_run: MagicMock, _json: MagicMock, engine: Engine
+    ) -> None:
+        with pytest.raises(Exception, match="data.json is JSON but not GeoJSON"):
+            ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
+        mock_run.assert_not_called()
+
     @patch("data_manipulation.ingestion.subprocess.run")
     def test_builds_expected_command(
         self, mock_run: MagicMock, drop_staging_fid: MagicMock, engine: Engine
@@ -556,6 +579,32 @@ class TestIngestFileWithOgr2ogr:
         )
         with pytest.raises(Exception, match="bad data"):
             ingest_file_with_ogr2ogr("/tmp/data.geojson", "places", engine)
+
+
+class TestIdentifyDriver:
+    @pytest.mark.parametrize(
+        ("stdout", "expected"),
+        [("/tmp/a.shp: ESRI Shapefile\n", "ESRI Shapefile"), ("", None)],
+        ids=["driver-name-with-space", "unrecognized"],
+    )
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_returns_the_driver_name(
+        self, mock_run: MagicMock, stdout: str, expected: str | None
+    ) -> None:
+        mock_run.return_value = _completed(stdout)
+        assert _identify_driver("/tmp/data.json") == expected
+        assert mock_run.call_args[0][0] == ["gdalmanage", "identify", "/tmp/data.json"]
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [(b'\xef\xbb\xbf \n{"results": []}', True), (b"a,b\n1,2\n", False)],
+    ids=["object-after-bom", "csv"],
+)
+def test_looks_like_json(tmp_path: Path, content: bytes, expected: bool) -> None:
+    source = tmp_path / "data"
+    source.write_bytes(content)
+    assert _looks_like_json(str(source)) is expected
 
 
 class TestIngestFromDatabase:
