@@ -419,6 +419,24 @@ def _resolve_zip_source(file_path: str) -> str:
     return source
 
 
+def _run_gdal_tool(command: list[str], *, failure: str) -> str:
+    """Run a GDAL command-line tool and return its standard output.
+
+    Raises with *failure* and the tool's stderr when it fails, or when it is not installed.
+    """
+    binary = command[0]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    except FileNotFoundError as exc:
+        logger.error("%s binary not found: %s", binary, failure)
+        raise Exception(f"{binary} (GDAL) is not installed or not on PATH") from exc
+    if result.returncode != 0:
+        stderr = result.stderr.strip()
+        logger.error("%s failed. %s: %s", binary, failure, stderr)
+        raise Exception(f"{failure}: {stderr}")
+    return result.stdout
+
+
 def _list_layers(source: str) -> dict[str, bool]:
     """Map each layer GDAL finds in *source* to whether it has a geometry.
 
@@ -428,19 +446,11 @@ def _list_layers(source: str) -> dict[str, bool]:
     # Counts and extents can require a full scan of the source: skip them, only
     # the layer names are needed.
     command = ["ogrinfo", "-json", "-ro", "-so", "-nocount", "-noextent", "-nomd", source]
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
-    except FileNotFoundError as exc:
-        logger.error("ogrinfo binary not found while listing layers of %s", source)
-        raise Exception("ogrinfo (GDAL) is not installed or not on PATH") from exc
-    if result.returncode != 0:
-        stderr = result.stderr.strip()
-        logger.error("ogrinfo failed on %s: %s", source, stderr)
-        raise Exception(f"Could not read the layers of {Path(source).name}: {stderr}")
+    stdout = _run_gdal_tool(command, failure=f"Could not read the layers of {Path(source).name}")
     try:
         return {
             layer["name"]: bool(layer.get("geometryFields"))
-            for layer in json.loads(result.stdout)["layers"]
+            for layer in json.loads(stdout)["layers"]
         }
     except (ValueError, KeyError, TypeError) as exc:
         logger.error("Could not parse ogrinfo output for %s: %s", source, exc)
@@ -484,6 +494,28 @@ def _select_layer(source: str) -> str:
     return candidates[0]
 
 
+def _identify_driver(file_path: str) -> str | None:
+    """Name of the GDAL driver that reads *file_path*, judged from its header alone;
+    None when no driver recognizes it.
+
+    ``gdalmanage identify`` runs each driver's quick check on the first bytes, so it
+    costs the same on a multi-GB file, unlike opening it with ogrinfo.
+    """
+    output = _run_gdal_tool(
+        ["gdalmanage", "identify", file_path],
+        failure=f"Could not identify the format of {Path(file_path).name}",
+    ).strip()
+    # "<path>: <driver>" for a recognized file, nothing otherwise.
+    return output.rsplit(": ", 1)[-1] if output else None
+
+
+def _looks_like_json(file_path: str) -> bool:
+    """Whether the local file *file_path* starts like a JSON array or object."""
+    with open(file_path, "rb") as f:
+        head = f.read(64).removeprefix(codecs.BOM_UTF8).lstrip()
+    return head[:1] in (b"[", b"{")
+
+
 def ingest_file_with_ogr2ogr(
     file_path: str,
     table_name: str,
@@ -511,7 +543,16 @@ def ingest_file_with_ogr2ogr(
     # Detect before rewriting the path: the helpers read the archive itself.
     shape_encoding = _detect_shapefile_encoding(file_path)
     check_layers = reject_multi_layer_gpkg and _is_geopackage(file_path)
-    file_path = _resolve_zip_source(file_path)
+    source = _resolve_zip_source(file_path)
+    # On the resolved path, so the file inside an archive is the one identified.
+    driver = _identify_driver(source)
+    # A member of an archive can't be opened by path: left to ogr2ogr's own error.
+    if driver is None and source == file_path and _looks_like_json(file_path):
+        raise Exception(
+            f"{Path(file_path).name} is JSON but not GeoJSON: plain JSON sources are not "
+            "supported yet"
+        )
+    file_path = source
     # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
     source_layer = _select_layer(file_path) if check_layers else None
 
