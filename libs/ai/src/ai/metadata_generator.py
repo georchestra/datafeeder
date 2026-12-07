@@ -2,6 +2,7 @@
 
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -181,7 +182,7 @@ def generate_metadata(
     human_prompt_path: Path | str | None = None,
     mode: LlmMetadataMode = LlmMetadataMode.REGENERATE,
     current_values: dict[str, Any] | None = None,
-    keyword_strategy: KwStrategy = KwStrategy.STAGED,
+    keyword_strategy: KwStrategy = KwStrategy.PARALLEL,
     raw_sample: str | None = None,
 ) -> GeneratedMetadata:
     """Generate dataset metadata using an LLM.
@@ -201,7 +202,7 @@ def generate_metadata(
         topic_categories: ISO 19115 topic categories (optional)
         system_prompt_path: Path to a custom system prompt file (optional)
         human_prompt_path: Path to a custom human prompt file (optional)
-        keyword_strategy: prompted, structured, staged
+        keyword_strategy: prompted, parallel
 
     Returns:
         GeneratedMetadata with title, abstract, keywords and topic_categories
@@ -238,13 +239,12 @@ def generate_metadata(
                 inputs,
                 keywords,
                 topic_categories,
-                keyword_strategy,
             )
             if result is not None:
                 return result
             logger.warning("Structured generation failed, falling back to prompted strategy")
         else:
-            # The structured strategies need the allowed values to build their enums
+            # The structured output needs the allowed values to build its enums
             logger.warning(
                 "No keywords or topic categories available, falling back to prompted strategy"
             )
@@ -335,15 +335,16 @@ def _generate_structured(
     inputs: dict[str, str],
     keywords: dict[str, Thesaurus],
     topic_categories: list[str],
-    keyword_strategy: KwStrategy,
 ) -> GeneratedMetadata | None:
-    """Generate metadata with the allowed topics and keywords mapped as enums in the output tool.
+    """Generate metadata with the allowed topics mapped as enums in the output tool.
+
+    The keywords are chosen apart, in parallel: see _choose_keywords.
 
     Returns:
         GeneratedMetadata, or None if the LLM did not produce a structured output
     """
     # using a tool for structured json output may save some tokens and is more explicit
-    # authorized topics and keywords are mapped dynamically into the model
+    # authorized topics are mapped dynamically into the model
 
     # Fill the prompt placeholder, no structure instructions needed, these will be communicated via tool
     prompt = prompt_template.partial(format_instructions="")
@@ -351,56 +352,48 @@ def _generate_structured(
     # Enum name = enum value for simplicity
     InspireCategories = StrEnum("InspireCategories", zip(topic_categories, topic_categories))
 
-    if keyword_strategy == KwStrategy.STRUCTURED:  # oneshot KWs
-        seen: set[str] = set()
-        kw_tuples = [
-            kwt
-            for v in keywords.values()
-            for kwt in v["kw"]
-            if not (kwt[1] in seen or seen.add(kwt[1]))
-        ]
-        logger.info("Count KW: %d", len(kw_tuples))
-        kw_policy = "Choose **between 5 and 12** relevant keywords."
-    else:
-        kw_tuples = [(k, v["title"]) for k, v in keywords.items()]
-        kw_policy = "Choose only keywords that best describe the subject of the dataset without exceeding 10 keywords."
-
-    # kw_tuples: (key, title)
-    KWCategories = StrEnum("KWCategories", kw_tuples)
-
     # override Pydantic model to use custom categories (enums)
     TemplatedModel = create_model(
         "TemplatedModel",
         __base__=_LlmMetadata,
         topic_categories=list[InspireCategories],
-        keywords=_keyword_list(KWCategories),
+        keywords=(SkipJsonSchema[list[str]], []),
     )
-    result = _invoke_structured(
-        llm,
-        TemplatedModel,
-        prompt,
-        {
-            **inputs,
-            "keywords": "see below in tool",
-            "kw_policy": kw_policy,
-            "topics": "see below in tool",
-        },
-    )
-    if result is None:
-        return None
-    result.keywords = result.keywords[:MAX_CHOSEN_KEYWORDS]
-    if keyword_strategy != KwStrategy.STAGED:
-        return result
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        chosen_future = executor.submit(_choose_keywords, llm, inputs, keywords)
+        result = _invoke_structured(
+            llm,
+            TemplatedModel,
+            prompt,
+            {
+                **inputs,
+                "keywords": "chosen separately",
+                "kw_policy": "Leave this field out: the keywords are chosen separately.",
+                "topics": "see below in tool",
+            },
+        )
+        chosen = chosen_future.result()
 
-    # second stage where KW are actually selected from a narrower choice
-    # (uri, label) tuples of the chosen thesauri, deduplicated by uri (enum names)
-    chosen = [KWCategories(k).name for k in result.keywords]
-    logger.info("Thesauri chosen by the LLM: %s", ", ".join(chosen) or "none")
-    kw = list(dict(kwt for t in chosen for kwt in keywords[t]["kw"]).items())
-    if not kw:
-        logger.warning("LLM chose no keyword category")
+    if result is None or chosen is None:
         return None
-    Keywords = StrEnum("Themes", kw)
+    result.keywords = chosen
+    return result
+
+
+def _choose_keywords(
+    llm: BaseChatModel, inputs: dict[str, str], keywords: dict[str, Thesaurus]
+) -> list[str] | None:
+    """Choose the keywords among all the thesauri, apart from the other metadata.
+
+    Returns:
+        The chosen keywords, or None if the LLM did not produce a structured output
+    """
+    # (uri, label) tuples of all the thesauri, deduplicated by uri (enum names)
+    kw = list(dict(kwt for t in keywords.values() for kwt in t["kw"]).items())
+    if not kw:
+        logger.warning("The thesauri hold no keyword")
+        return []
+    Keywords = StrEnum("Keywords", kw)
     KeywordModel = create_model("KeywordModel", keywords=_keyword_list(Keywords))
 
     kw_prompt = ChatPromptTemplate.from_template(
@@ -412,11 +405,14 @@ def _generate_structured(
         # Title:
         {title}
 
-        # Abstract:
-        {abstract}
-
         # Columns:
         {columns}
+
+        # Sample data:
+        {sample}
+
+        # Additional context from the user:
+        {extra_context}
         """
     )
     kw_list = _invoke_structured(
@@ -424,15 +420,14 @@ def _generate_structured(
         KeywordModel,
         kw_prompt,
         {
-            "thesauri": '", "'.join(keywords[t]["title"] for t in chosen),
-            "title": result.title,
-            "abstract": result.abstract,
+            "thesauri": '", "'.join(t["title"] for t in keywords.values()),
+            "title": inputs["title"],
             "columns": inputs["columns_with_types"],
+            "sample": inputs["sample"],
+            "extra_context": inputs["extra_context"],
         },
     )
     if kw_list is None:
         return None
     logger.info("Keywords chosen by the LLM: %s", ", ".join(kw_list.keywords) or "none")
-    # update keywords with refined values
-    result.keywords = kw_list.keywords[:MAX_CHOSEN_KEYWORDS]
-    return result
+    return kw_list.keywords[:MAX_CHOSEN_KEYWORDS]

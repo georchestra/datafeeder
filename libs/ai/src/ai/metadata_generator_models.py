@@ -11,8 +11,7 @@ class Thesaurus(TypedDict):
 
 class KwStrategy(Enum):
     PROMPTED = 1  # convert model to system prompt
-    STRUCTURED = 2  # structured llm output with all keywords at once
-    STAGED = 3  # 2-staged keyword selection: first choose thesaurus then select contained KWs
+    PARALLEL = 3  # keywords chosen among all thesauri, in parallel with the other metadata
 
 
 class LlmMetadataMode(str, Enum):

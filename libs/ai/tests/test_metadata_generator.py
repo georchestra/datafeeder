@@ -276,7 +276,7 @@ class TestGenerateMetadata:
             llm=llm,
             keywords=None,
             topic_categories=None,
-            keyword_strategy=KwStrategy.STAGED,
+            keyword_strategy=KwStrategy.PARALLEL,
         )
         assert result.title == "Rivers"
         assert result.keywords == ["water"]
@@ -307,66 +307,29 @@ class TestGenerateMetadata:
             llm=llm,
             keywords=_thesaurus("water"),
             topic_categories=["inlandWaters"],
-            keyword_strategy=KwStrategy.STAGED,
+            keyword_strategy=KwStrategy.PARALLEL,
         )
         assert result.title == "Rivers"
         assert result.keywords == ["water"]
 
-    def test_staged_second_stage_may_choose_no_keyword(self) -> None:
-        """The second stage must not force keywords when none of the chosen thesaurus fits."""
-        prompts: list[str] = []
-
-        class StructuredChatModel(FakeListChatModel):
-            def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
-                def answer(prompt: Any) -> Any:
-                    prompts.append(prompt.to_string())
-                    if schema.__name__ == "KeywordModel":
-                        parsed = schema(keywords=[])
-                    else:
-                        parsed = schema(
-                            title="Rivers",
-                            abstract="Rivers of the area.",
-                            keywords=["Languages"],
-                            topic_categories=["inlandWaters"],
-                        )
-                    return parsed
-
-                return RunnableLambda(answer)
-
-        result = generate_metadata(
-            table_name="rivers",
-            column_names=["name"],
-            llm=StructuredChatModel(responses=[]),
-            keywords={
-                **_thesaurus("français", "russe", title="Languages"),
-                **_thesaurus("Hydrographie", title="INSPIRE themes"),
-            },
-            topic_categories=["inlandWaters"],
-            keyword_strategy=KwStrategy.STAGED,
-        )
-        assert result.title == "Rivers"
-        assert result.keywords == []
-        assert "between 0 and 12" in prompts[1]
-        assert '"Languages"' in prompts[1]
-        assert "name" in prompts[1]
-
-    def test_staged_keywords_capped(self) -> None:
-        """A small model may copy every allowed keyword: the schema stops it at 12 and the
-        list is truncated, should the provider ignore the schema limit."""
+    def test_keywords_chosen_in_parallel(self) -> None:
+        """The main call asks neither the keywords nor the attributes, which grow its output:
+        the keywords are chosen apart, among all the thesauri, and capped at 12 since a small
+        model may copy every allowed keyword."""
         countries = [f"Country {i:02}" for i in range(30)]
-        schemas: list[dict[str, Any]] = []
+        prompts: dict[str, str] = {}
+        schemas: dict[str, dict[str, Any]] = {}
 
         class StructuredChatModel(FakeListChatModel):
             def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
                 def answer(prompt: Any) -> Any:
-                    schemas.append(convert_to_openai_tool(schema, strict=True))
+                    prompts[schema.__name__] = prompt.to_string()
+                    schemas[schema.__name__] = convert_to_openai_tool(schema, strict=True)
                     if schema.__name__ == "KeywordModel":
+                        # Built without validation, like a provider ignoring maxItems
                         return schema.model_construct(keywords=countries)
                     return schema(
-                        title="Bordeaux",
-                        abstract="Bordeaux.",
-                        keywords=["Regions"],
-                        topic_categories=["boundaries"],
+                        title="Bordeaux", abstract="Bordeaux.", topic_categories=["boundaries"]
                     )
 
                 return RunnableLambda(answer)
@@ -375,42 +338,21 @@ class TestGenerateMetadata:
             table_name="bordeaux",
             column_names=["name"],
             llm=StructuredChatModel(responses=[]),
-            keywords=_thesaurus(*countries, title="Regions"),
+            keywords={
+                **_thesaurus(*countries, title="Regions"),
+                **_thesaurus("Hydrographie", title="INSPIRE themes"),
+            },
             topic_categories=["boundaries"],
-            keyword_strategy=KwStrategy.STAGED,
         )
+        assert result.title == "Bordeaux"
         assert result.keywords == countries[:12]
-        for schema in schemas:
-            assert schema["function"]["parameters"]["properties"]["keywords"]["maxItems"] == 12
-
-    def test_attributes_left_out_of_the_main_call(self) -> None:
-        """The attributes are described by describe_attributes: their output grows with the
-        number of columns and would slow down the main generation a lot."""
-        schemas: list[dict[str, Any]] = []
-
-        class StructuredChatModel(FakeListChatModel):
-            def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
-                def answer(prompt: Any) -> Any:
-                    schemas.append(convert_to_openai_tool(schema, strict=True))
-                    return schema(
-                        title="Rivers",
-                        abstract="Rivers of the area.",
-                        keywords=["français"],
-                        topic_categories=["inlandWaters"],
-                    )
-
-                return RunnableLambda(answer)
-
-        result = generate_metadata(
-            table_name="rivers",
-            column_names=["name"],
-            llm=StructuredChatModel(responses=[]),
-            keywords=_thesaurus("français", title="Languages"),
-            topic_categories=["inlandWaters"],
-            keyword_strategy=KwStrategy.STRUCTURED,
-        )
-        assert result.title == "Rivers"
-        assert "attribute_descriptions" not in schemas[0]["function"]["parameters"]["properties"]
+        main_properties = schemas["TemplatedModel"]["function"]["parameters"]["properties"]
+        assert "keywords" not in main_properties
+        assert "attribute_descriptions" not in main_properties
+        keyword_properties = schemas["KeywordModel"]["function"]["parameters"]["properties"]
+        assert keyword_properties["keywords"]["maxItems"] == 12
+        assert '"Regions", "INSPIRE themes"' in prompts["KeywordModel"]
+        assert "name" in prompts["KeywordModel"]
 
 
 class TestDescribeAttributes:
