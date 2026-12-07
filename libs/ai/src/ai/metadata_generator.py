@@ -9,7 +9,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, Field, create_model
 from pydantic.json_schema import SkipJsonSchema
 
 from ai.metadata_generator_models import (
@@ -31,6 +31,7 @@ _MAX_PROMPT_KEYWORDS_CHARS = 16384
 _MAX_PROMPT_TOPICS_CHARS = 512
 _MAX_PROMPT_EXTRA_CONTEXT_CHARS = 1024
 ATTRIBUTE_BATCH_SIZE = 25
+MAX_CHOSEN_KEYWORDS = 12
 
 # The attributes are left out of the main LLM call, see describe_attributes
 _LlmMetadata = create_model(
@@ -305,6 +306,16 @@ def describe_attributes(
     return descriptions
 
 
+def _keyword_list(choices: type[StrEnum]) -> Any:
+    """Field definition of a list of keywords picked among choices.
+
+    A small model may copy the choices one after another, up to hundreds of them: maxItems
+    stops the generation, the prompt alone does not. It is not validated, so that a provider
+    ignoring it does not make the whole generation fail: the caller truncates the list.
+    """
+    return (list[choices], Field(json_schema_extra={"maxItems": MAX_CHOSEN_KEYWORDS}))
+
+
 def _invoke_structured(
     llm: BaseChatModel, schema: type[BaseModel], prompt: Any, inputs: Any
 ) -> Any | None:
@@ -362,7 +373,7 @@ def _generate_structured(
         "TemplatedModel",
         __base__=_LlmMetadata,
         topic_categories=list[InspireCategories],
-        keywords=list[KWCategories],
+        keywords=_keyword_list(KWCategories),
     )
     result = _invoke_structured(
         llm,
@@ -375,7 +386,10 @@ def _generate_structured(
             "topics": "see below in tool",
         },
     )
-    if result is None or keyword_strategy != KwStrategy.STAGED:
+    if result is None:
+        return None
+    result.keywords = result.keywords[:MAX_CHOSEN_KEYWORDS]
+    if keyword_strategy != KwStrategy.STAGED:
         return result
 
     # second stage where KW are actually selected from a narrower choice
@@ -387,7 +401,7 @@ def _generate_structured(
         logger.warning("LLM chose no keyword category")
         return None
     Keywords = StrEnum("Themes", kw)
-    KeywordModel = create_model("KeywordModel", keywords=list[Keywords])
+    KeywordModel = create_model("KeywordModel", keywords=_keyword_list(Keywords))
 
     kw_prompt = ChatPromptTemplate.from_template(
         """
@@ -420,5 +434,5 @@ def _generate_structured(
         return None
     logger.info("Keywords chosen by the LLM: %s", ", ".join(kw_list.keywords) or "none")
     # update keywords with refined values
-    result.keywords = kw_list.keywords
+    result.keywords = kw_list.keywords[:MAX_CHOSEN_KEYWORDS]
     return result

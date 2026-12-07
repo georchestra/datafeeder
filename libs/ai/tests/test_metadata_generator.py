@@ -350,6 +350,39 @@ class TestGenerateMetadata:
         assert '"Languages"' in prompts[1]
         assert "name" in prompts[1]
 
+    def test_staged_keywords_capped(self) -> None:
+        """A small model may copy every allowed keyword: the schema stops it at 12 and the
+        list is truncated, should the provider ignore the schema limit."""
+        countries = [f"Country {i:02}" for i in range(30)]
+        schemas: list[dict[str, Any]] = []
+
+        class StructuredChatModel(FakeListChatModel):
+            def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
+                def answer(prompt: Any) -> Any:
+                    schemas.append(convert_to_openai_tool(schema, strict=True))
+                    if schema.__name__ == "KeywordModel":
+                        return schema.model_construct(keywords=countries)
+                    return schema(
+                        title="Bordeaux",
+                        abstract="Bordeaux.",
+                        keywords=["Regions"],
+                        topic_categories=["boundaries"],
+                    )
+
+                return RunnableLambda(answer)
+
+        result = generate_metadata(
+            table_name="bordeaux",
+            column_names=["name"],
+            llm=StructuredChatModel(responses=[]),
+            keywords=_thesaurus(*countries, title="Regions"),
+            topic_categories=["boundaries"],
+            keyword_strategy=KwStrategy.STAGED,
+        )
+        assert result.keywords == countries[:12]
+        for schema in schemas:
+            assert schema["function"]["parameters"]["properties"]["keywords"]["maxItems"] == 12
+
     def test_attributes_left_out_of_the_main_call(self) -> None:
         """The attributes are described by describe_attributes: their output grows with the
         number of columns and would slow down the main generation a lot."""
