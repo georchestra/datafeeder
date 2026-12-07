@@ -33,7 +33,7 @@ LAYER_URLS: dict[str, Any] = {
 
 def _resource_by_protocol(root: "_Element") -> dict[str, "_Element"]:
     resources = root.xpath(ONLINE_RESOURCE_XPATH, namespaces=NS_19115_3)
-    result: dict[str, _Element] = {}
+    result: dict[str, "_Element"] = {}
     for resource in resources:
         protocol = resource.xpath("cit:protocol/gco:CharacterString/text()", namespaces=NS_19115_3)
         result[protocol[0]] = resource

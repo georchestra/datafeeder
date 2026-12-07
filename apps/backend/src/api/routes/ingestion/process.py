@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from airflow_client.client.models.dag_run_patch_body import DAGRunPatchBody
@@ -135,7 +135,7 @@ def process_staging_data(
 
     title = _normalize_title(request.title)
     dag_run_id = make_manual_process_run_id(
-        str(integrity_link.id), int(datetime.now(UTC).timestamp())
+        str(integrity_link.id), int(datetime.now(timezone.utc).timestamp())
     )
     workspace_name = integrity_link.integrity_organization.lower()
     target_schema = get_data_schema(workspace_name)
@@ -326,7 +326,7 @@ async def dag_success_callback(
 
     # Update retrieval timestamp
     integrity_link.final_table_name = final_table_name
-    integrity_link.last_retrieval_timestamp = datetime.now(UTC)
+    integrity_link.last_retrieval_timestamp = datetime.now(timezone.utc)
     integrity_link.last_run_status = LastRunStatus.SUCCESS
 
     datafeeder_session.commit()
@@ -342,9 +342,9 @@ async def dag_success_callback(
             )
             metadata_service.read_schema_from_gn(
                 str(integrity_link.metadata_id)
-            ).update_revision_date(datetime.now(UTC)).add_online_resources_from_layer_urls_19115_3(
-                layer_urls
-            ).upload_to_gn()
+            ).update_revision_date(
+                datetime.now(timezone.utc)
+            ).add_online_resources_from_layer_urls_19115_3(layer_urls).upload_to_gn()
         except Exception as e:
             logger.warning(
                 "Failed to update revision date for IntegrityLink %s: %s",

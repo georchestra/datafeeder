@@ -593,7 +593,8 @@ def ingest_data_from_url_into_postgis(
                         filename or Path(urlparse(resolved_url).path).name
                     )
                     with open(temp_file_path, "wb") as temp_file:
-                        temp_file.writelines(response.iter_content(chunk_size=_DOWNLOAD_CHUNK_SIZE))
+                        for chunk in response.iter_content(chunk_size=_DOWNLOAD_CHUNK_SIZE):
+                            temp_file.write(chunk)
 
                     ingest_file_with_ogr2ogr(
                         str(temp_file_path), table_name, engine, schema, reject_multi_layer_gpkg

@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import List, Optional, Tuple, Union
 
 from airflow_client.client.exceptions import NotFoundException
 from airflow_client.client.models.structured_log_message import StructuredLogMessage
@@ -19,12 +20,12 @@ def generate_failed_dag_run_logs(dag_id: str, dag_run_id: str) -> str:
                 dag_id=dag_id, dag_run_id=dag_run_id, state=["failed"]
             )
         )
-        all_logs: list[str] = []
-        task_instances: list[TaskInstanceResponse] = failed_task_instances.task_instances
+        all_logs: List[str] = []
+        task_instances: List[TaskInstanceResponse] = failed_task_instances.task_instances
 
         def fetch_log(
             task_instance: TaskInstanceResponse,
-        ) -> tuple[TaskInstanceResponse, TaskInstancesLogResponse]:
+        ) -> Tuple[TaskInstanceResponse, TaskInstancesLogResponse]:
             dag_run_logs: TaskInstancesLogResponse = get_task_instance_api().get_log(
                 dag_id=dag_id,
                 dag_run_id=dag_run_id,
@@ -38,12 +39,12 @@ def generate_failed_dag_run_logs(dag_id: str, dag_run_id: str) -> str:
             future_to_task = {executor.submit(fetch_log, ti): ti for ti in task_instances}
             for future in as_completed(future_to_task):
                 task_instance, dag_run_logs = future.result()
-                log_entries: list[str] | list[StructuredLogMessage] | None = (
+                log_entries: Optional[Union[List[str], List[StructuredLogMessage]]] = (
                     dag_run_logs.content.actual_instance
                 )
                 if log_entries is None:
                     continue
-                formatted_lines: list[str] = []
+                formatted_lines: List[str] = []
                 for entry in log_entries:
                     if isinstance(entry, str):
                         formatted_lines.append(entry)

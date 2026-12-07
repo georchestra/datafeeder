@@ -1,5 +1,5 @@
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from airflow import DAG
@@ -85,7 +85,7 @@ def create_dag(config):
     # Start date is fixed in order to avoid to regenerate a new dag version at each dag-processing analysis.
     dag = DAG(
         dag_id=dag_id,
-        start_date=datetime(2026, 5, 3, tzinfo=UTC),
+        start_date=datetime(2026, 5, 3, tzinfo=timezone.utc),
         schedule=config.get("schedule"),
         tags=[config.get("id", "")],
         catchup=False,

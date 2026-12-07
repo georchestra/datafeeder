@@ -240,7 +240,7 @@ class TestUploadFileToTemp:
         # Mock Path behavior with write failure
         mock_tmp_path = MagicMock()
         mock_file_path = MagicMock()
-        mock_file_path.write_bytes = MagicMock(side_effect=OSError("Disk full"))
+        mock_file_path.write_bytes = MagicMock(side_effect=IOError("Disk full"))
         mock_file_path.exists = MagicMock(return_value=True)
         mock_file_path.unlink = MagicMock()
         mock_tmp_path.__truediv__ = MagicMock(return_value=mock_file_path)

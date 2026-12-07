@@ -3,7 +3,7 @@ import secrets
 import warnings
 from functools import lru_cache
 from string import Template
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from ai.providers import Provider
@@ -22,6 +22,7 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+from typing_extensions import Self
 
 from src.core.constants import DEFAULT_DATA_SCHEMA
 from src.core.logging import get_logger

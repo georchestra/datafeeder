@@ -1,6 +1,6 @@
 """Tests for API (OGC service) source type in staging endpoints."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -129,7 +129,7 @@ class TestDagSuccessCallbackApiSource:
         mock_integrity_link = MagicMock()
         mock_integrity_link.source_url = "https://example.com/wfs"
         mock_integrity_link.source_import_type = ImportType.API
-        mock_integrity_link.created_at = datetime.now(UTC)
+        mock_integrity_link.created_at = datetime.now(timezone.utc)
 
         mock_session = MagicMock()
         mock_session.get.return_value = mock_integrity_link
@@ -439,7 +439,7 @@ class TestDagSuccessCallbackTempFile:
         link = MagicMock()
         link.source_url = source_url
         link.source_import_type = import_type
-        link.created_at = datetime.now(UTC)
+        link.created_at = datetime.now(timezone.utc)
 
         session = MagicMock()
         session.get.return_value = link
@@ -474,7 +474,7 @@ class TestDagSuccessCallbackTempFile:
 
     @patch("src.api.routes.ingestion.staging.delete_temp_file")
     def test_delete_error_is_swallowed(self, mock_delete: MagicMock) -> None:
-        mock_delete.side_effect = OSError("already gone")
+        mock_delete.side_effect = IOError("already gone")
 
         self._call(ImportType.FILE, "http://backend:8000/internal/files/data_abc.gpkg")  # no raise
 
@@ -540,7 +540,7 @@ class TestDagFailureCallbackTempFile:
 
     @patch("src.api.routes.ingestion.staging.delete_temp_file")
     def test_rerun_failure_records_failed_status(self, _mock_delete: MagicMock) -> None:
-        link = self._make_link(ImportType.FILE, last_retrieval=datetime.now(UTC))
+        link = self._make_link(ImportType.FILE, last_retrieval=datetime.now(timezone.utc))
         link.last_run_status = LastRunStatus.SUCCESS
 
         datafeeder_session, _ = self._call(link)
@@ -551,7 +551,7 @@ class TestDagFailureCallbackTempFile:
 
     @patch("src.api.routes.ingestion.staging.delete_temp_file")
     def test_temp_file_deleted_on_rerun_but_link_kept(self, mock_delete: MagicMock) -> None:
-        link = self._make_link(ImportType.FILE, last_retrieval=datetime.now(UTC))
+        link = self._make_link(ImportType.FILE, last_retrieval=datetime.now(timezone.utc))
 
         datafeeder_session, _ = self._call(link)
 
@@ -560,7 +560,7 @@ class TestDagFailureCallbackTempFile:
 
     @patch("src.api.routes.ingestion.staging.delete_temp_file")
     def test_delete_error_does_not_abort_cleanup(self, mock_delete: MagicMock) -> None:
-        mock_delete.side_effect = OSError("already gone")
+        mock_delete.side_effect = IOError("already gone")
         link = self._make_link(ImportType.FILE)
 
         datafeeder_session, _ = self._call(link)

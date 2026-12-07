@@ -1,5 +1,6 @@
 import uuid
 from pathlib import Path
+from typing import Optional
 
 from fastapi import UploadFile
 from starlette.concurrency import run_in_threadpool
@@ -25,7 +26,7 @@ def strip_file_extension(name: str | None) -> str | None:
 
 
 async def upload_file_to_temp(
-    file: UploadFile, rand_id: str | None = None
+    file: UploadFile, rand_id: Optional[str] = None
 ) -> tuple[str, FileType | None, str]:
     """Helper to save uploaded file to a temporary location.
 
@@ -64,7 +65,7 @@ async def upload_file_to_temp(
         await run_in_threadpool(file_path.write_bytes, content)
 
         if not file_path.exists():
-            raise OSError(f"File was not created: {file_path}")
+            raise IOError(f"File was not created: {file_path}")
 
         file_url = get_temp_file_url(unique_filename)
         source_file_name = f"{original_path.stem}{extension}"
@@ -78,7 +79,7 @@ async def upload_file_to_temp(
                 file_path.unlink()
             except Exception:
                 pass
-        raise ValueError(f"Failed to save uploaded file: {e!s}")
+        raise ValueError(f"Failed to save uploaded file: {str(e)}")
 
 
 def get_temp_file_dir_path() -> str:
@@ -126,6 +127,6 @@ def delete_temp_file(file_url: str) -> None:
         file_path = Path(settings.TMP_UPLOAD_PATH) / filename
 
         if not file_path.exists():
-            raise OSError(f"Unable to delete: {filename}")
+            raise IOError(f"Unable to delete: {filename}")
 
         file_path.unlink()

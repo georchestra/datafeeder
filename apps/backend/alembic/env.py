@@ -1,8 +1,7 @@
 import sys
-from collections.abc import MutableMapping
 from logging.config import fileConfig
 from pathlib import Path
-from typing import Literal
+from typing import Literal, MutableMapping
 
 from sqlalchemy import create_engine, pool
 from sqlmodel import SQLModel
@@ -14,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Import all DB-backed models so SQLModel.metadata is fully populated before
 # Alembic inspects it. Imports are intentional side-effects — not unused.
-from src.core.config import get_settings
-from src.models.integrity_link import IntegrityLink
-from src.models.integrity_link_rule import IntegrityLinkRule
-from src.models.user import User
+from src.core.config import get_settings  # noqa: E402
+from src.models.integrity_link import IntegrityLink  # noqa: E402
+from src.models.integrity_link_rule import IntegrityLinkRule  # noqa: E402
+from src.models.user import User  # noqa: E402
 
 # Explicit reference so type checkers don't flag these as unused imports.
 _MODELS = (IntegrityLink, IntegrityLinkRule, User)  # side-effect imports

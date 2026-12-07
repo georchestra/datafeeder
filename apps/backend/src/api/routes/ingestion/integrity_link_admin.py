@@ -2,7 +2,7 @@
 
 import tempfile
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from data_manipulation.constants import POSTGIS_TABLE_NAME_MAX_LENGTH
@@ -489,7 +489,9 @@ def _trigger_reprocess(
     """Re-ingest the dataset from its source with process_dag."""
     assert integrity_link.source_url and integrity_link.final_table_name
     integrity_link_id = str(integrity_link.id)
-    dag_run_id = make_manual_process_run_id(integrity_link_id, int(datetime.now(UTC).timestamp()))
+    dag_run_id = make_manual_process_run_id(
+        integrity_link_id, int(datetime.now(timezone.utc).timestamp())
+    )
     target_schema = get_data_schema(integrity_link.integrity_organization.lower())
     callback_params = {
         "integrity_link_id": integrity_link_id,
@@ -601,7 +603,7 @@ async def import_integrity_link(
             await _attach_layer(integrity_link, geoserver_service)
             # Marks the table as already ingested
             integrity_link.last_retrieval_timestamp = exported.last_retrieval_timestamp or (
-                datetime.now(UTC)
+                datetime.now(timezone.utc)
             )
             integrity_link.last_run_status = LastRunStatus.SUCCESS
 

@@ -1,6 +1,6 @@
 import re
-from datetime import UTC, datetime
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Optional
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
@@ -121,20 +121,20 @@ class _ImportSourceResult:
 async def _process_import_source(
     type: "ImportType",
     geo_ctx: GeorchestraContext,
-    url: str | None = None,
-    file: UploadFile | None = None,
+    url: Optional[str] = None,
+    file: Optional[UploadFile] = None,
     auth_enabled: bool = False,
-    username: str | None = None,
-    password: str | None = None,
-    ftp_host: str | None = None,
-    ftp_port: int | None = None,
-    ftp_path: str | None = None,
-    db_key: str | None = None,
-    db_schema: str | None = None,
-    db_table: str | None = None,
-    service_url: str | None = None,
-    layer_name: str | None = None,
-    service_protocol: str | None = None,
+    username: Optional[str] = None,
+    password: Optional[str] = None,
+    ftp_host: Optional[str] = None,
+    ftp_port: Optional[int] = None,
+    ftp_path: Optional[str] = None,
+    db_key: Optional[str] = None,
+    db_schema: Optional[str] = None,
+    db_table: Optional[str] = None,
+    service_url: Optional[str] = None,
+    layer_name: Optional[str] = None,
+    service_protocol: Optional[str] = None,
 ) -> _ImportSourceResult:
     """Process the import source and extract file metadata.
 
@@ -291,10 +291,10 @@ def _trigger_staging_task(
     staging_table_name: str,
     source: str,
     import_type: "ImportType",
-    encrypted_password: str | None,
+    encrypted_password: Optional[str],
     dag_run_id: str,
-    source_layer: str | None = None,
-    source_protocol: str | None = None,
+    source_layer: Optional[str] = None,
+    source_protocol: Optional[str] = None,
 ) -> "StagingResponse":
     """Trigger the Airflow staging DAG and return the response.
 
@@ -479,20 +479,20 @@ async def submit_staging(
     session: DatafeederSessionDep,
     geo_ctx: GeorchestraContextDep,
     type: ImportType = Form(...),
-    url: str | None = Form(None),
-    file: UploadFile | None = File(None),
+    url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
     auth_enabled: bool = Form(False),
-    username: str | None = Form(None),
-    password: str | None = Form(None),
-    ftp_host: str | None = Form(None),
-    ftp_port: int | None = Form(None),
-    ftp_path: str | None = Form(None),
-    db_key: str | None = Form(None),
-    db_schema: str | None = Form(None),
-    db_table: str | None = Form(None),
-    service_url: str | None = Form(None),
-    layer_name: str | None = Form(None),
-    service_protocol: str | None = Form(None),
+    username: Optional[str] = Form(None),
+    password: Optional[str] = Form(None),
+    ftp_host: Optional[str] = Form(None),
+    ftp_port: Optional[int] = Form(None),
+    ftp_path: Optional[str] = Form(None),
+    db_key: Optional[str] = Form(None),
+    db_schema: Optional[str] = Form(None),
+    db_table: Optional[str] = Form(None),
+    service_url: Optional[str] = Form(None),
+    layer_name: Optional[str] = Form(None),
+    service_protocol: Optional[str] = Form(None),
     sec_username: str = Header(..., alias="sec-username", include_in_schema=False),
     sec_org: str = Header(..., alias="sec-org", include_in_schema=False),
 ) -> StagingResponse:
@@ -603,20 +603,20 @@ async def edit_staging(
     geo_ctx: GeorchestraContextDep,
     integrity_link_id: str,
     type: ImportType = Form(...),
-    url: str | None = Form(None),
-    file: UploadFile | None = File(None),
+    url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
     auth_enabled: bool = Form(False),
-    username: str | None = Form(None),
-    password: str | None = Form(None),
-    ftp_host: str | None = Form(None),
-    ftp_port: int | None = Form(None),
-    ftp_path: str | None = Form(None),
-    db_key: str | None = Form(None),
-    db_schema: str | None = Form(None),
-    db_table: str | None = Form(None),
-    service_url: str | None = Form(None),
-    layer_name: str | None = Form(None),
-    service_protocol: str | None = Form(None),
+    username: Optional[str] = Form(None),
+    password: Optional[str] = Form(None),
+    ftp_host: Optional[str] = Form(None),
+    ftp_port: Optional[int] = Form(None),
+    ftp_path: Optional[str] = Form(None),
+    db_key: Optional[str] = Form(None),
+    db_schema: Optional[str] = Form(None),
+    db_table: Optional[str] = Form(None),
+    service_url: Optional[str] = Form(None),
+    layer_name: Optional[str] = Form(None),
+    service_protocol: Optional[str] = Form(None),
     sec_username: str = Header(..., alias="sec-username", include_in_schema=False),
     sec_org: str = Header(..., alias="sec-org", include_in_schema=False),
 ) -> StagingResponse:
@@ -704,7 +704,9 @@ async def edit_staging(
     if old_staging_table_name:
         _remove_staging_table(old_staging_table_name)
 
-    dag_run_id = make_staging_rerun_id(str(integrity_link.id), int(datetime.now(UTC).timestamp()))
+    dag_run_id = make_staging_rerun_id(
+        str(integrity_link.id), int(datetime.now(timezone.utc).timestamp())
+    )
 
     logger.info(
         f"Updated IntegrityLink {integrity_link.id} | "
@@ -758,9 +760,9 @@ def dag_success_callback(
     if integrity_link.created_at is None:
         raise HTTPException(status_code=500, detail="IntegrityLink created_at is missing")
 
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     created_at = (
-        integrity_link.created_at.replace(tzinfo=UTC)
+        integrity_link.created_at.replace(tzinfo=timezone.utc)
         if integrity_link.created_at.tzinfo is None
         else integrity_link.created_at
     )

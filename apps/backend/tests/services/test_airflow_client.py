@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import jwt
@@ -48,7 +48,7 @@ class TestAirflowClient:
     def valid_jwt_token(self) -> str:
         """Generate a valid JWT token that expires in 1 hour."""
         payload = {
-            "exp": datetime.now(UTC) + timedelta(hours=1),
+            "exp": datetime.now(timezone.utc) + timedelta(hours=1),
             "sub": "test_user",
         }
         return jwt.encode(payload, "secret_key_for_testing_only_padding_here", algorithm="HS256")
@@ -57,7 +57,7 @@ class TestAirflowClient:
     def expired_jwt_token(self) -> str:
         """Generate an expired JWT token."""
         payload = {
-            "exp": datetime.now(UTC) - timedelta(hours=1),
+            "exp": datetime.now(timezone.utc) - timedelta(hours=1),
             "sub": "test_user",
         }
         return jwt.encode(payload, "secret_key_for_testing_only_padding_here", algorithm="HS256")

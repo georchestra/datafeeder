@@ -1525,11 +1525,7 @@ describe('DataImportWizardComponent - Dataset Validation', () => {
 
     component.importData.update((d) => ({
       ...d,
-      source: {
-        type: 'file',
-        file: new File([], 'test.csv'),
-        authEnabled: false
-      }
+      source: { type: 'file', file: new File([], 'test.csv') }
     }))
 
     expect(component.cantSubmitDataset()).toBe(false)
@@ -1542,11 +1538,7 @@ describe('DataImportWizardComponent - Dataset Validation', () => {
 
     component.importData.update((d) => ({
       ...d,
-      source: {
-        type: 'file',
-        file: new File([], 'test.csv'),
-        authEnabled: false
-      }
+      source: { type: 'file', file: new File([], 'test.csv') }
     }))
     component.importing.set(true)
 

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import ClassVar
+from typing import ClassVar, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -25,8 +25,10 @@ class IntegrityLinkRule(SQLModel, table=True):
     __tablename__: ClassVar[str] = "integrity_link_rules"  # type: ignore[misc]
     __table_args__ = {"schema": "datafeeder"}
 
-    id: int | None = Field(default=None, primary_key=True)
-    integrity_link_id: UUID | None = Field(default=None, foreign_key="datafeeder.integrity_link.id")
+    id: Optional[int] = Field(default=None, primary_key=True)
+    integrity_link_id: Optional[UUID] = Field(
+        default=None, foreign_key="datafeeder.integrity_link.id"
+    )
     # Named after the PostgreSQL types of docker/datafeeder-init.sql: multi-row inserts
     # cast their values to the type name.
     rule_type: RuleType = Field(
