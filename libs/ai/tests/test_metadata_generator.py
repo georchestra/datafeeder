@@ -17,7 +17,7 @@ from ai.metadata_generator import (
     format_title_for_prompt,
     generate_metadata,
 )
-from ai.metadata_generator_models import KwStrategy, Thesaurus
+from ai.metadata_generator_models import Thesaurus
 
 
 def _thesaurus(*labels: str, title: str = "Thesaurus") -> dict[str, Thesaurus]:
@@ -81,7 +81,6 @@ class TestGenerateMetadata:
             llm=llm,
             keywords=None,
             topic_categories=None,
-            keyword_strategy=KwStrategy.PARALLEL,
         )
         assert result.title == "Rivers"
         assert result.keywords == ["water"]
@@ -112,7 +111,6 @@ class TestGenerateMetadata:
             llm=llm,
             keywords=_thesaurus("water"),
             topic_categories=["inlandWaters"],
-            keyword_strategy=KwStrategy.PARALLEL,
         )
         assert result.title == "Rivers"
         assert result.keywords == ["water"]

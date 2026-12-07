@@ -140,8 +140,6 @@ Some models (DeepSeek-R1, QwQ, etc.) run a reasoning step before answering, whic
 make up-ai
 ```
 
-This builds the backend with Phoenix observability extras and sets `AI_ENABLED=true` automatically.
-
 - **Phoenix UI**: http://localhost:6006
 
 ## License

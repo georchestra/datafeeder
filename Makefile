@@ -38,7 +38,7 @@ up-no-airflow: build-libs ## Start all services including GeoServer and GeoNetwo
 	docker compose --profile local-executor up -d --wait --build
 
 up-ai: build-libs ## Start all services with AI metadata generation and Phoenix observability (requires docker/.envs-ai)
-	docker compose --profile geoserver --profile geonetwork -f docker-compose.yaml -f docker/compose.ai.yaml up -d --wait --build
+	docker compose --profile geoserver --profile geonetwork up -d --wait --build
 
 down: ## Stop all services using Docker Compose
 	docker compose --profile airflow --profile local-executor down

@@ -17,7 +17,6 @@ from ai.metadata_generator_models import (
     AttributeDescriptions,
     AttributeInfo,
     GeneratedMetadata,
-    KwStrategy,
     LlmMetadataMode,
     Thesaurus,
 )
@@ -182,7 +181,6 @@ def generate_metadata(
     human_prompt_path: Path | str | None = None,
     mode: LlmMetadataMode = LlmMetadataMode.REGENERATE,
     current_values: dict[str, Any] | None = None,
-    keyword_strategy: KwStrategy = KwStrategy.PARALLEL,
     raw_sample: str | None = None,
 ) -> GeneratedMetadata:
     """Generate dataset metadata using an LLM.
@@ -202,7 +200,6 @@ def generate_metadata(
         topic_categories: ISO 19115 topic categories (optional)
         system_prompt_path: Path to a custom system prompt file (optional)
         human_prompt_path: Path to a custom human prompt file (optional)
-        keyword_strategy: prompted, parallel
 
     Returns:
         GeneratedMetadata with title, abstract, keywords and topic_categories
@@ -231,23 +228,16 @@ def generate_metadata(
         ),
     }
 
-    if keyword_strategy != KwStrategy.PROMPTED:
-        if keywords and topic_categories:
-            result = _generate_structured(
-                prompt_template,
-                llm,
-                inputs,
-                keywords,
-                topic_categories,
-            )
-            if result is not None:
-                return result
-            logger.warning("Structured generation failed, falling back to prompted strategy")
-        else:
-            # The structured output needs the allowed values to build its enums
-            logger.warning(
-                "No keywords or topic categories available, falling back to prompted strategy"
-            )
+    if keywords and topic_categories:
+        result = _generate_structured(prompt_template, llm, inputs, keywords, topic_categories)
+        if result is not None:
+            return result
+        logger.warning("Structured generation failed, falling back to prompted strategy")
+    else:
+        # The structured output needs the allowed values to build its enums
+        logger.warning(
+            "No keywords or topic categories available, falling back to prompted strategy"
+        )
 
     # convert pydantic model to system input prompt
     parser = PydanticOutputParser(pydantic_object=_LlmMetadata)

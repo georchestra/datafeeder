@@ -9,11 +9,6 @@ class Thesaurus(TypedDict):
     kw: list[tuple[str, str]]
 
 
-class KwStrategy(Enum):
-    PROMPTED = 1  # convert model to system prompt
-    PARALLEL = 3  # keywords chosen among all thesauri, in parallel with the other metadata
-
-
 class LlmMetadataMode(str, Enum):
     REGENERATE = "regenerate"
     REWRITE = "rewrite"

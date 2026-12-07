@@ -3,6 +3,5 @@
 services:
   phoenix:
     image: arizephoenix/phoenix:latest
-    scale: 1
     ports:
       - "6006:6006"   # UI + OTLP HTTP traces

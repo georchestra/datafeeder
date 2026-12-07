@@ -75,9 +75,6 @@ def generate_metadata_for_integrity_link(
     except ValueError as e:
         # Validation errors (AI disabled, no staging table, etc.)
         raise HTTPException(status_code=400, detail=str(e))
-    except HTTPException:
-        # Re-raise HTTP exceptions (authorization, not found)
-        raise
     except Exception:
         raise HTTPException(
             status_code=500,
