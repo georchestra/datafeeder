@@ -89,19 +89,6 @@ describe('AiGenerateButtonComponent', () => {
   })
 
   describe('initial state', () => {
-    it('should default to regenerate mode', () => {
-      expect(component.lastAiMode()).toBe('regenerate')
-    })
-
-    it('should have all fields checked by default', () => {
-      const fields = component.aiFields()
-      expect(Object.values(fields).every(Boolean)).toBe(true)
-    })
-
-    it('should count all 6 fields selected', () => {
-      expect(component.aiSelectedFieldsCount()).toBe(6)
-    })
-
     it('should start with dropdown closed', () => {
       expect(component.aiDropdownOpen()).toBe(false)
     })
@@ -124,45 +111,6 @@ describe('AiGenerateButtonComponent', () => {
     })
   })
 
-  describe('toggleAiField()', () => {
-    it('should uncheck a field', () => {
-      component.toggleAiField('title')
-      expect(component.aiFields().title).toBe(false)
-      expect(component.aiSelectedFieldsCount()).toBe(5)
-    })
-
-    it('should recheck an unchecked field', () => {
-      component.toggleAiField('title')
-      component.toggleAiField('title')
-      expect(component.aiFields().title).toBe(true)
-    })
-  })
-
-  describe('toggleAllAiFields()', () => {
-    it('should deselect all when all are selected', () => {
-      component.toggleAllAiFields()
-      expect(component.aiSelectedFieldsCount()).toBe(0)
-      expect(Object.values(component.aiFields()).every((v) => !v)).toBe(true)
-    })
-
-    it('should select all when none are selected', () => {
-      component.toggleAllAiFields() // deselect all
-      component.toggleAllAiFields() // reselect all
-      expect(component.aiSelectedFieldsCount()).toBe(6)
-    })
-  })
-
-  describe('mainAiLabelKey', () => {
-    it('should return regenerate label by default', () => {
-      expect(component.mainAiLabelKey()).toBe('footer.ai.regenerate')
-    })
-
-    it('should return rewrite label after rewrite mode is set', () => {
-      component.lastAiMode.set('rewrite')
-      expect(component.mainAiLabelKey()).toBe('footer.ai.rewriteAndImprove')
-    })
-  })
-
   describe('onGenerateWithAI()', () => {
     const mockRecord = {
       title: 'My Title',
@@ -175,48 +123,46 @@ describe('AiGenerateButtonComponent', () => {
       recordSubject.next(mockRecord)
     })
 
-    it('should set lastAiMode and close dropdown', async () => {
+    it('should close the dropdown', async () => {
       component.aiDropdownOpen.set(true)
-      await component.onGenerateWithAI('rewrite')
-      expect(component.lastAiMode()).toBe('rewrite')
+      await component.onGenerateWithAI()
       expect(component.aiDropdownOpen()).toBe(false)
     })
 
-    it('should call the API with mode and current values', async () => {
-      await component.onGenerateWithAI('regenerate')
+    it('should call the API without field statistics by default', async () => {
+      await component.onGenerateWithAI()
       expect(mockApi.invoke).toHaveBeenCalledOnce()
-      const body = mockApi.invoke.mock.calls[0][1].body
-      expect(body.mode).toBe('regenerate')
-      expect(body.current_values).toMatchObject({
-        title: 'My Title',
-        abstract: 'My abstract',
-        keywords: 'kw1',
-        topics: 'transportation'
-      })
+      expect(mockApi.invoke.mock.calls[0][1].body.field_stats).toBe(false)
     })
 
-    it('should update only checked fields in the editor', async () => {
-      component.aiFields.update((f) => ({
-        ...f,
-        abstract: false,
-        topics: false
-      }))
-      await component.onGenerateWithAI('regenerate')
+    it('should send the custom prompt as extra context', async () => {
+      component.aiCustomPrompt.set('  Focus on bikes  ')
+      await component.onSendCustomPrompt()
+      expect(mockApi.invoke.mock.calls[0][1].body.extra_context).toBe(
+        'Focus on bikes'
+      )
+      expect(component.aiCustomPrompt()).toBe('')
+    })
+
+    it('should ask for the field statistics when checked', async () => {
+      component.aiFieldStats.set(true)
+      await component.onGenerateWithAI()
+      expect(mockApi.invoke.mock.calls[0][1].body.field_stats).toBe(true)
+    })
+
+    it('should update the fields in the editor', async () => {
+      await component.onGenerateWithAI()
       expect(mockEditorFacade.updateRecordField).toHaveBeenCalledWith(
         'title',
         'Generated Title'
       )
-      expect(mockEditorFacade.updateRecordField).not.toHaveBeenCalledWith(
+      expect(mockEditorFacade.updateRecordField).toHaveBeenCalledWith(
         'abstract',
-        expect.anything()
+        'Generated abstract.'
       )
       expect(mockEditorFacade.updateRecordField).toHaveBeenCalledWith(
-        'keywords',
-        expect.anything()
-      )
-      expect(mockEditorFacade.updateRecordField).not.toHaveBeenCalledWith(
         'topics',
-        expect.anything()
+        ['transportation']
       )
     })
 
@@ -239,7 +185,7 @@ describe('AiGenerateButtonComponent', () => {
           { name: 'population', type: 'integer', description: '' }
         ]
       })
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockEditorFacade.updateRecordField).toHaveBeenCalledWith(
         'featureTypeDescriptions',
         [
@@ -265,20 +211,20 @@ describe('AiGenerateButtonComponent', () => {
     })
 
     it('should show success toast after generation', async () => {
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockToastStore.addAISuccess).toHaveBeenCalledWith(
         'info.operation.aiMetadataGeneration'
       )
     })
 
     it('should reset isGeneratingAI to false after success', async () => {
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(component.isGeneratingAI()).toBe(false)
     })
 
     it('should show error toast and reset isGeneratingAI on API failure', async () => {
       mockApi.invoke.mockRejectedValueOnce(new Error('Network error'))
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockToastStore.addError).toHaveBeenCalledWith(
         'aiMetadataGeneration'
       )
@@ -295,7 +241,7 @@ describe('AiGenerateButtonComponent', () => {
           topic_categories: []
         }
       })
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockEditorFacade.updateRecordField).not.toHaveBeenCalled()
       expect(mockToastStore.addAISuccess).not.toHaveBeenCalled()
       expect(component.isGeneratingAI()).toBe(false)
@@ -311,21 +257,14 @@ describe('AiGenerateButtonComponent', () => {
           topic_categories: []
         }
       })
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockEditorFacade.updateRecordField).not.toHaveBeenCalled()
     })
 
     it('should not call the API if intlinkId is missing', async () => {
       mockStore.intlinkId.mockReturnValue(null)
-      await component.onGenerateWithAI('regenerate')
+      await component.onGenerateWithAI()
       expect(mockApi.invoke).not.toHaveBeenCalled()
-    })
-
-    it('should send null current_values when record is empty', async () => {
-      recordSubject.next({ title: '', abstract: '', keywords: [], topics: [] })
-      await component.onGenerateWithAI('regenerate')
-      const body = mockApi.invoke.mock.calls[0][1].body
-      expect(body.current_values).toBeNull()
     })
 
     describe('with unsaved changes', () => {
@@ -339,19 +278,19 @@ describe('AiGenerateButtonComponent', () => {
       })
 
       it('should open confirmation dialog when there are unsaved changes', async () => {
-        await component.onGenerateWithAI('regenerate')
+        await component.onGenerateWithAI()
         expect(mockMatDialog.open).toHaveBeenCalled()
       })
 
       it('should not call API if user cancels the dialog', async () => {
         mockMatDialog.open.mockReturnValueOnce({ afterClosed: () => of(false) })
-        await component.onGenerateWithAI('regenerate')
+        await component.onGenerateWithAI()
         expect(mockApi.invoke).not.toHaveBeenCalled()
       })
 
       it('should call API if user confirms the dialog', async () => {
         mockMatDialog.open.mockReturnValueOnce({ afterClosed: () => of(true) })
-        await component.onGenerateWithAI('regenerate')
+        await component.onGenerateWithAI()
         expect(mockApi.invoke).toHaveBeenCalled()
       })
     })

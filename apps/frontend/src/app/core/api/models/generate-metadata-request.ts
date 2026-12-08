@@ -13,5 +13,6 @@ export interface GenerateMetadataRequest {
   } | null
   data_source?: LlmMetadataDataSource
   extra_context?: string | null
+  field_stats?: boolean
   mode?: LlmMetadataMode
 }
