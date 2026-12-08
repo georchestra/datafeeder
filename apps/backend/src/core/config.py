@@ -262,7 +262,6 @@ class Settings(BaseSettings):
 
     # AI metadata generation
     AI_ENABLED: bool = False
-    AI_ENABLE_FIELD_STATS: bool = False
     AI_PROVIDER: Provider = "openai"
     AI_MODEL: str = ""
     AI_API_KEY: str = ""

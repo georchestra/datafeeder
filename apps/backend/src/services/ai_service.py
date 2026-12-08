@@ -336,6 +336,7 @@ def get_metadata_suggestions(
     mode: LlmMetadataMode = LlmMetadataMode.REGENERATE,
     current_values: dict[str, Any] | None = None,
     extra_context: str | None = None,
+    field_stats: bool = False,
 ) -> GeneratedMetadata:
     """Generate AI metadata suggestions for an integrity link.
 
@@ -409,13 +410,13 @@ def get_metadata_suggestions(
             columns, column_types, sample_rows, bbox = _get_sample_from_staging(
                 integrity_link, limit=limit
             )
-            if settings.AI_ENABLE_FIELD_STATS:
+            if field_stats:
                 raw_sample = get_sample(integrity_link, limit=limit)
         else:
             columns, column_types, sample_rows, bbox = _get_sample_from_final(
                 integrity_link, limit=limit
             )
-            if settings.AI_ENABLE_FIELD_STATS:
+            if field_stats:
                 raw_sample = get_sample(integrity_link, final=True, limit=limit)
     except Exception as e:
         logger.error(f"Failed to fetch sample from {data_source} table: {e}", exc_info=True)

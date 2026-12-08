@@ -28,6 +28,8 @@ class GenerateMetadataRequest(BaseModel):
     data_source: LlmMetadataDataSource = LlmMetadataDataSource.STAGING
     current_values: dict[str, Any] | None = None
     extra_context: str | None = None
+    # Send statistics of the whole table instead of a few sample rows
+    field_stats: bool = False
 
 
 @router.post("/generate_metadata/{intlink_id}", response_model=GeneratedMetadata)
@@ -69,6 +71,7 @@ def generate_metadata_for_integrity_link(
             mode=body.mode,
             current_values=body.current_values,
             extra_context=body.extra_context,
+            field_stats=body.field_stats,
         )
         return result
 
