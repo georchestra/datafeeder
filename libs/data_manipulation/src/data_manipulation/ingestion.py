@@ -12,6 +12,7 @@ from urllib.request import urlretrieve
 
 import chardet
 import requests
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from data_manipulation.constants import (
@@ -100,6 +101,22 @@ def _run_ogr2ogr(command: list[str], *, context: str) -> None:
     if _OGR_ERROR_RE.search(stderr):
         logger.error("ogr2ogr reported an error while %s: %s", context, stderr)
         raise Exception(f"ogr2ogr failed: {stderr}")
+
+
+# The PostgreSQL driver of ogr2ogr always creates a primary key, which the staging table
+# does not need: it is created under a name no source uses, then dropped (see
+# _drop_staging_fid). Named after the default ogc_fid, it would clash with an ogc_fid
+# column of the source, a re-ingested datafeeder table, unless that column is an integer
+# without duplicates (never in a CSV).
+_STAGING_FID_COLUMN = "_ogr_fid"
+
+
+def _drop_staging_fid(engine: Engine, schema: str, table_name: str) -> None:
+    """Drop the primary key ogr2ogr created in the staging table (see _STAGING_FID_COLUMN)."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(f'ALTER TABLE "{schema}"."{table_name}" DROP COLUMN "{_STAGING_FID_COLUMN}"')
+        )
 
 
 def ingest_data_from_file_into_postgis(
@@ -521,6 +538,8 @@ def ingest_file_with_ogr2ogr(
         "-lco",
         f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
         "-lco",
+        f"FID={_STAGING_FID_COLUMN}",
+        "-lco",
         f"SCHEMA={schema}",
     ]
 
@@ -535,6 +554,7 @@ def ingest_file_with_ogr2ogr(
     # WARNING: don't log the command as the PG connection string contains credentials
     # --------
     _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
+    _drop_staging_fid(engine, schema, table_name)
 
 
 def ingest_data_from_url_into_postgis(
@@ -651,6 +671,8 @@ def ingest_data_from_database_into_postgis(
         "-lco",
         f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
         "-lco",
+        f"FID={_STAGING_FID_COLUMN}",
+        "-lco",
         f"SCHEMA={target_schema}",
     ]
     # --------
@@ -660,6 +682,7 @@ def ingest_data_from_database_into_postgis(
         command,
         context=f"ingesting {source_schema}.{source_table} into {target_schema}.{target_table}",
     )
+    _drop_staging_fid(target_engine, target_schema, target_table)
 
 
 _GDAL_PROTOCOL_PREFIX = {"wfs": "WFS", "ogcFeatures": "OAPIF"}
@@ -715,6 +738,8 @@ def ingest_data_from_ogc_service_into_postgis(
         "-forceNullable",
         "-lco",
         f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
+        "-lco",
+        f"FID={_STAGING_FID_COLUMN}",
         "-nlt",
         "PROMOTE_TO_MULTI",
         "-nlt",
@@ -743,3 +768,4 @@ def ingest_data_from_ogc_service_into_postgis(
         command += ["--config", "GDAL_HTTP_USERPWD", f"{username}:{password}"]
 
     _run_ogr2ogr(command, context=f"ingesting OGC layer '{layer_name}' into {schema}.{table_name}")
+    _drop_staging_fid(engine, schema, table_name)

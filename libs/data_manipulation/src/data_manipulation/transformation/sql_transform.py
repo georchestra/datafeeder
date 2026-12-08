@@ -48,7 +48,11 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.expression import FromClause
 
-from data_manipulation.constants import DEFAULT_GEOMETRY_COLUMN, POSTGIS_TABLE_NAME_MAX_LENGTH
+from data_manipulation.constants import (
+    DEFAULT_GEOMETRY_COLUMN,
+    FID_COLUMN,
+    POSTGIS_TABLE_NAME_MAX_LENGTH,
+)
 from data_manipulation.logging import configure_logging
 from data_manipulation.models import (
     CastType,
@@ -65,7 +69,6 @@ configure_logging(logger)
 
 DEFAULT_SRID = 4326
 DEFAULT_CRS = f"EPSG:{DEFAULT_SRID}"
-ID_COLUMN = "id_datafeeder"
 
 # Boolean string tokens, matched case-insensitively (mirror of the former
 # pandas-based parser so text-encoded booleans cast identically).
@@ -215,12 +218,12 @@ def joined_column_clashes(
 ) -> list[str]:
     """Return the output names of joined columns that are not unique.
 
-    A joined column clashes with a kept staging column, with ``id_datafeeder``
+    A joined column clashes with a kept staging column, with ``ogc_fid``
     (the primary key added to the final table), with ``geom`` when the point is
     built from X/Y or when the column is not the joined geometry, and with an
     earlier joined column.
     """
-    taken = [c.output_name() for c in columns if not c.excluded] + [ID_COLUMN]
+    taken = [c.output_name() for c in columns if not c.excluded] + [FID_COLUMN]
     if build_point:
         taken.append(DEFAULT_GEOMETRY_COLUMN)
     clashes: list[str] = []
@@ -315,7 +318,9 @@ def build_transformation_select(
     columns = config.columns if config is not None else None
     if not columns:
         columns = [ColumnConfig(original_name=col.name) for col in table.c]
-    columns = [c for c in columns if not c.excluded]
+    # The staging key is never kept: the final table gets its own, without clash with
+    # an ogc_fid column of the source (re-ingestion of a datafeeder table)
+    columns = [c for c in columns if not c.excluded and c.original_name != FID_COLUMN]
     missing = [c.original_name for c in columns if c.original_name not in table.c]
     if missing:
         logger.warning("Columns %s not found in table '%s', skipping", missing, table.name)
@@ -402,7 +407,7 @@ def transform_staging_to_final(
     """Transform a staging table into a final table entirely in the database.
 
     Runs ``CREATE TABLE <final_schema>.<final_table> AS <transformation SELECT>``
-    and optionally adds an ``id_datafeeder`` UUID primary key.  No data is loaded
+    and optionally adds an ``ogc_fid`` primary key.  No data is loaded
     into Python memory.
 
     Args:
@@ -412,7 +417,7 @@ def transform_staging_to_final(
         config: Transformation configuration (``None`` = passthrough copy).
         staging_schema: Schema of the staging table.
         final_schema: Schema of the final table.
-        create_id: When True, add an ``id_datafeeder`` UUID primary key.
+        create_id: When True, add an ``ogc_fid`` primary key.
         join_target: Table joined by ``config.join``, resolved by the caller.
 
     Returns:
@@ -456,11 +461,8 @@ def transform_staging_to_final(
             conn.execute(
                 text(
                     f'ALTER TABLE "{final_schema}"."{final_table}" '
-                    f"ADD COLUMN {ID_COLUMN} UUID DEFAULT gen_random_uuid() NOT NULL"
+                    f"ADD COLUMN {FID_COLUMN} SERIAL PRIMARY KEY"
                 )
-            )
-            conn.execute(
-                text(f'ALTER TABLE "{final_schema}"."{final_table}" ADD PRIMARY KEY ({ID_COLUMN})')
             )
 
         row_count = (

@@ -161,7 +161,7 @@ class TestEditStagingMetadataJoin:
         [
             JoinedColumn(original_name="nom", new_name="insee"),
             JoinedColumn(original_name="nom", new_name="population"),
-            JoinedColumn(original_name="nom", new_name="id_datafeeder"),
+            JoinedColumn(original_name="nom", new_name="ogc_fid"),
             JoinedColumn(original_name="nom", new_name="geom"),
             JoinedColumn(original_name="nom", new_name="  "),
         ],

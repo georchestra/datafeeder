@@ -238,13 +238,13 @@ export class DataImportWizardComponent {
   join = signal<JoinConfig | null>(null)
   joinOpen = signal(false)
   // Mirrors joined_column_clashes in the backend: excluded columns free their
-  // name, id_datafeeder is the primary key of the final table, geom is only for
+  // name, ogc_fid is the primary key of the final table, geom is only for
   // the joined geometry and is taken by a point built from X/Y.
   joinClashes = computed(() => {
     const taken = this.columnConfigs()
       .filter((col) => !col.excluded)
       .map(outputName)
-    taken.push('id_datafeeder')
+    taken.push('ogc_fid')
     const projection = this.forceProjection()
     if (projection?.x_column && projection.y_column) taken.push('geom')
     const clashes: string[] = []

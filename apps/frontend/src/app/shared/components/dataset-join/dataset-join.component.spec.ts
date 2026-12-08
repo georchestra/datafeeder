@@ -170,13 +170,8 @@ describe('DatasetJoinComponent', () => {
     ).not.toBeNull()
   })
 
-  it('only offers columns not added yet, without id_datafeeder', async () => {
-    const fixture = await create(JOIN, [
-      'id_datafeeder',
-      'code_insee',
-      'nom',
-      'geom'
-    ])
+  it('only offers columns not added yet, without ogc_fid', async () => {
+    const fixture = await create(JOIN, ['ogc_fid', 'code_insee', 'nom', 'geom'])
     expect(fixture.componentInstance.availableColumns()).toEqual([
       { value: 'code_insee', label: 'code_insee' },
       { value: 'geom', label: 'geom' }

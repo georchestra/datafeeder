@@ -37,7 +37,7 @@ import { errorDetailKey } from '../../../core/http/http-error.util'
 
 const NONE: DropdownChoice = { value: '', label: '-' }
 // Reserved output column of the transformation, a joined one would clash with it.
-const ID_COLUMN = 'id_datafeeder'
+const ID_COLUMN = 'ogc_fid'
 
 @Component({
   selector: 'app-dataset-join',

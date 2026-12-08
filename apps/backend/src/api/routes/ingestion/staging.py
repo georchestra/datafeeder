@@ -13,6 +13,7 @@ from data_manipulation import (
     joined_column_clashes,
     read_transformed_preview,
 )
+from data_manipulation.constants import FID_COLUMN
 from data_manipulation.database import schema_exists, table_exists
 from data_manipulation.logging import configure_logging
 from data_manipulation.models import ForceProjection as DataManipulationForceProjection
@@ -859,11 +860,16 @@ def _resolve_columns(
     saved_columns: list[ColumnConfig] | None,
     table: Table,
 ) -> list[ColumnConfig]:
-    """Return the saved column configs (with live original types), or the live DB schema."""
+    """Return the saved column configs (with live original types), or the live DB schema.
+
+    The primary key of the staging table is left out: the final table gets its own.
+    """
     if saved_columns:
         column_sqla_types = {col.name: col.type for col in table.columns}
         columns: list[ColumnConfig] = []
         for col_cfg in saved_columns:
+            if col_cfg.original_name == FID_COLUMN:
+                continue
             sqla_type = column_sqla_types.get(col_cfg.original_name)
             if sqla_type is not None:
                 col_cfg = col_cfg.model_copy(
@@ -878,6 +884,7 @@ def _resolve_columns(
             original_type=detect_column_type_from_sqla(col.type),
         )
         for col in table.columns
+        if col.name != FID_COLUMN
     ]
 
 
