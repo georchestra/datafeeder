@@ -39,6 +39,9 @@ logger = get_logger()
 
 
 def get_python_type(col: Column[Any]) -> type | None:
+    # A type unknown to SQLAlchemy (e.g. geometry, without geoalchemy2) gives object
+    if isinstance(col.type, NullType):
+        return None
     try:
         return col.type.python_type
     except NotImplementedError:
@@ -53,10 +56,12 @@ def get_sample_table(
     """One line per column: name, type, its most frequent values, an empty field, their counts."""
     lines = ["Attribute name,Attribute type,samples,,counts"]
     for col in cols:
+        # Compared as text, since some types have no equality operator (e.g. json)
+        value = cast(col, Text)
         sample = (
-            select(col, func.count().label("number"))
+            select(value, func.count().label("number"))
             .where(*where_clauses)
-            .group_by(col)
+            .group_by(value)
             .order_by(desc("number"))
             .limit(limit)
         )
