@@ -2,7 +2,6 @@
 
 import json
 import logging
-from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -328,7 +327,8 @@ def _generate_structured(
 ) -> GeneratedMetadata | None:
     """Generate metadata with the allowed topics mapped as enums in the output tool.
 
-    The keywords are chosen apart, in parallel: see _choose_keywords.
+    The keywords are chosen afterwards, from the generated title and abstract: see
+    _choose_keywords.
 
     Returns:
         GeneratedMetadata, or None if the LLM did not produce a structured output
@@ -349,31 +349,37 @@ def _generate_structured(
         topic_categories=list[InspireCategories],
         keywords=(SkipJsonSchema[list[str]], []),
     )
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        chosen_future = executor.submit(_choose_keywords, llm, inputs, keywords)
-        result = _invoke_structured(
-            llm,
-            TemplatedModel,
-            prompt,
-            {
-                **inputs,
-                "keywords": "chosen separately",
-                "kw_policy": "Leave this field out: the keywords are chosen separately.",
-                "topics": "see below in tool",
-            },
-        )
-        chosen = chosen_future.result()
-
-    if result is None or chosen is None:
+    result = _invoke_structured(
+        llm,
+        TemplatedModel,
+        prompt,
+        {
+            **inputs,
+            "keywords": "chosen separately",
+            "kw_policy": "Leave this field out: the keywords are chosen separately.",
+            "topics": "see below in tool",
+        },
+    )
+    if result is None:
+        return None
+    chosen = _choose_keywords(llm, inputs, keywords, result.title, result.abstract)
+    if chosen is None:
         return None
     result.keywords = chosen
     return result
 
 
 def _choose_keywords(
-    llm: BaseChatModel, inputs: dict[str, str], keywords: dict[str, Thesaurus]
+    llm: BaseChatModel,
+    inputs: dict[str, str],
+    keywords: dict[str, Thesaurus],
+    title: str,
+    abstract: str,
 ) -> list[str] | None:
-    """Choose the keywords among all the thesauri, apart from the other metadata.
+    """Choose the keywords among all the thesauri, from the generated title and abstract.
+
+    Chosen from the raw table name, columns and sample, a small model lacks clues and copies
+    the allowed keywords up to the limit.
 
     Returns:
         The chosen keywords, or None if the LLM did not produce a structured output
@@ -395,11 +401,11 @@ def _choose_keywords(
         # Title:
         {title}
 
+        # Abstract:
+        {abstract}
+
         # Columns:
         {columns}
-
-        # Sample data:
-        {sample}
 
         # Additional context from the user:
         {extra_context}
@@ -411,9 +417,9 @@ def _choose_keywords(
         kw_prompt,
         {
             "thesauri": '", "'.join(t["title"] for t in keywords.values()),
-            "title": inputs["title"],
+            "title": title,
+            "abstract": abstract,
             "columns": inputs["columns_with_types"],
-            "sample": inputs["sample"],
             "extra_context": inputs["extra_context"],
         },
     )

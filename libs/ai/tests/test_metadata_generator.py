@@ -115,10 +115,10 @@ class TestGenerateMetadata:
         assert result.title == "Rivers"
         assert result.keywords == ["water"]
 
-    def test_keywords_chosen_in_parallel(self) -> None:
+    def test_keywords_chosen_from_generated_metadata(self) -> None:
         """The main call asks neither the keywords nor the attributes, which grow its output:
-        the keywords are chosen apart, among all the thesauri, and capped at 12 since a small
-        model may copy every allowed keyword."""
+        the keywords are chosen afterwards from the generated title and abstract, among all
+        the thesauri, and capped at 12 since a small model may copy every allowed keyword."""
         countries = [f"Country {i:02}" for i in range(30)]
         prompts: dict[str, str] = {}
         schemas: dict[str, dict[str, Any]] = {}
@@ -132,7 +132,9 @@ class TestGenerateMetadata:
                         # Built without validation, like a provider ignoring maxItems
                         return schema.model_construct(keywords=countries)
                     return schema(
-                        title="Bordeaux", abstract="Bordeaux.", topic_categories=["boundaries"]
+                        title="Bordeaux",
+                        abstract="Communes of Bordeaux.",
+                        topic_categories=["boundaries"],
                     )
 
                 return RunnableLambda(answer)
@@ -156,6 +158,7 @@ class TestGenerateMetadata:
         assert keyword_properties["keywords"]["maxItems"] == 12
         assert '"Regions", "INSPIRE themes"' in prompts["KeywordModel"]
         assert "name" in prompts["KeywordModel"]
+        assert "Communes of Bordeaux." in prompts["KeywordModel"]
 
 
 class TestDescribeAttributes:
