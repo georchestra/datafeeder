@@ -5,7 +5,6 @@
 Generate metadata for the following dataset:
 - Dataset title: {title}
 - Columns (name and ISO type): {columns_with_types}
-- Bounding box (minx miny maxx maxy): {bbox}
 - Sample data:
 {sample}
 - Current abstract:

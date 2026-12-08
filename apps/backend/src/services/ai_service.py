@@ -19,14 +19,11 @@ from ai.providers import get_llm
 from ai.utils import pg_type_to_iso19110  # type: ignore[import-untyped]
 from data_manipulation import (
     IntegrityTransformation,
-    build_transformation_select,
     read_transformed_preview,
 )
 from data_manipulation.constants import DEFAULT_GEOMETRY_COLUMN
-from data_manipulation.transformation.sql_transform import ensure_cast_helpers
 from geonetwork import GnApi  # type: ignore[import-untyped]
 from geonetwork.gn_session import Credentials  # type: ignore[import-untyped]
-from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy import inspect as sa_inspect
 
 from src.core.config import Settings, get_data_schema, get_staging_schema
@@ -192,43 +189,21 @@ def _fetch_topic_categories_from_geonetwork(gn_api: GnApi) -> list[str]:
     return list(_FALLBACK_TOPIC_CATEGORIES)
 
 
-def _compute_bbox(
-    table_name: str,
-    schema: str,
-    config: IntegrityTransformation | None,
-) -> str | None:
-    """Compute the extent of the transformed table geometry in the database.
-
-    Returns:
-        PostGIS ``ST_Extent`` string (``BOX(minx miny,maxx maxy)``) in the
-        table's native SRID, or None if the table has no (non-empty) geometry.
-    """
-    table = Table(table_name, MetaData(schema=schema), autoload_with=data_engine)
-    tq = build_transformation_select(table, config)
-    if tq.geom_column is None:
-        return None
-    core = tq.select.subquery()
-    with data_engine.connect() as conn:
-        ensure_cast_helpers(conn)
-        return conn.execute(select(func.ST_Extent(core.c[tq.geom_column]))).scalar()
-
-
 def _get_sample_from_staging(
     integrity_link: IntegrityLink,
     limit: int = 5,
-) -> tuple[list[str], dict[str, str], list[dict[str, object]], str | None]:
+) -> tuple[list[str], dict[str, str], list[dict[str, object]]]:
     """Fetch column info and sample rows from the staging table with transformations applied.
 
     Returns:
-        Tuple of (columns, column_types, sample_rows, bbox) where:
+        Tuple of (columns, column_types, sample_rows) where:
         - columns: column names after transformation (excluded and geometry columns omitted)
         - column_types: mapping of display column name → ISO 19110 type string
         - sample_rows: up to `limit` rows as dicts (geometry excluded)
-        - bbox: bounding box string or None
     """
     staging_table_name = integrity_link.staging_table_name
     if not staging_table_name:
-        return [], {}, [], None
+        return [], {}, []
 
     staging_schema = get_staging_schema()
 
@@ -264,7 +239,6 @@ def _get_sample_from_staging(
 
     # Fetch sample rows with transformations applied
     sample_rows: list[dict[str, object]] = []
-    bbox: str | None = None
     try:
         preview = read_transformed_preview(
             staging_table_name, data_engine, config, schema=staging_schema, limit=limit
@@ -272,30 +246,27 @@ def _get_sample_from_staging(
         sample_rows = [
             {k: v for k, v in row.items() if k != DEFAULT_GEOMETRY_COLUMN} for row in preview.rows
         ]
-        if preview.is_geographic:
-            bbox = _compute_bbox(staging_table_name, staging_schema, config)
     except Exception as err:
         logger.warning("Could not fetch sample rows from staging %s: %s", staging_table_name, err)
 
-    return columns, column_types, sample_rows, bbox
+    return columns, column_types, sample_rows
 
 
 def _get_sample_from_final(
     integrity_link: IntegrityLink,
     limit: int = 5,
-) -> tuple[list[str], dict[str, str], list[dict[str, object]], str | None]:
+) -> tuple[list[str], dict[str, str], list[dict[str, object]]]:
     """Fetch column info and sample rows from the final table (already transformed).
 
     Returns:
-        Tuple of (columns, column_types, sample_rows, bbox) where:
+        Tuple of (columns, column_types, sample_rows) where:
         - columns: column names (geometry and id_datafeeder excluded)
         - column_types: mapping of column name → ISO 19110 type string
         - sample_rows: up to `limit` rows as dicts (geometry excluded)
-        - bbox: bounding box string or None
     """
     final_table_name = integrity_link.final_table_name
     if not final_table_name:
-        return [], {}, [], None
+        return [], {}, []
 
     final_schema = get_data_schema(integrity_link.integrity_organization)
 
@@ -315,18 +286,15 @@ def _get_sample_from_final(
 
     # Fetch sample rows (no transformation — final table is already processed)
     sample_rows: list[dict[str, object]] = []
-    bbox: str | None = None
     try:
         preview = read_transformed_preview(
             final_table_name, data_engine, None, schema=final_schema, limit=limit
         )
         sample_rows = [{k: v for k, v in row.items() if k not in _EXCLUDED} for row in preview.rows]
-        if preview.is_geographic:
-            bbox = _compute_bbox(final_table_name, final_schema, None)
     except Exception as err:
         logger.warning("Could not fetch sample rows from final table %s: %s", final_table_name, err)
 
-    return columns, column_types, sample_rows, bbox
+    return columns, column_types, sample_rows
 
 
 def get_metadata_suggestions(
@@ -407,15 +375,13 @@ def get_metadata_suggestions(
     try:
         limit = settings.AI_METADATA_SAMPLE_LIMIT
         if data_source == LlmMetadataDataSource.STAGING:
-            columns, column_types, sample_rows, bbox = _get_sample_from_staging(
+            columns, column_types, sample_rows = _get_sample_from_staging(
                 integrity_link, limit=limit
             )
             if field_stats:
                 raw_sample = get_sample(integrity_link, limit=limit)
         else:
-            columns, column_types, sample_rows, bbox = _get_sample_from_final(
-                integrity_link, limit=limit
-            )
+            columns, column_types, sample_rows = _get_sample_from_final(integrity_link, limit=limit)
             if field_stats:
                 raw_sample = get_sample(integrity_link, final=True, limit=limit)
     except Exception as e:
@@ -470,7 +436,6 @@ def get_metadata_suggestions(
                 title=integrity_link.integrity_title,
                 extra_context=extra_context or None,
                 sample_rows=sample_rows or None,
-                bbox=bbox,
                 keywords=all_kw,
                 topic_categories=topics,
                 system_prompt_path=system_prompt_path,

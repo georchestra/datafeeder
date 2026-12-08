@@ -113,11 +113,6 @@ def format_title_for_prompt(
     return _truncate_text(_stringify_prompt_value(resolved_title), _MAX_PROMPT_TITLE_CHARS)
 
 
-def format_bbox_for_prompt(bbox: str | None) -> str:
-    """Normalize bbox value for prompt injection."""
-    return bbox or "not available"
-
-
 def format_current_abstract_for_prompt(current_values: dict[str, Any] | None) -> str:
     """Format current abstract value for rewrite mode context."""
     if current_values and current_values.get("abstract"):
@@ -173,7 +168,6 @@ def generate_metadata(
     title: str | None = None,
     extra_context: str | dict[str, Any] | None = None,
     sample_rows: list[dict[str, object]] | None = None,
-    bbox: str | None = None,
     keywords: dict[str, Thesaurus] | None = None,
     topic_categories: list[str] | None = None,
     system_prompt_path: Path | str | None = None,
@@ -194,7 +188,6 @@ def generate_metadata(
         title: Human-readable title already chosen by the user (optional)
         extra_context: Additional context as string or dict to pass to the prompt (optional)
         sample_rows: Up to 5 sample rows from the table for richer inference (optional)
-        bbox: Bounding box string "minx, miny, maxx, maxy" for geographic context (optional)
         keywords: Keywords to be used (optional, structured by parent thesaurus)
         topic_categories: ISO 19115 topic categories (optional)
         system_prompt_path: Path to a custom system prompt file (optional)
@@ -214,7 +207,6 @@ def generate_metadata(
         "title": format_title_for_prompt(table_name, title, current_values),
         "columns_with_types": format_column_headers(column_names, column_types),
         "sample": format_sample(sample_rows, raw_sample),
-        "bbox": format_bbox_for_prompt(bbox),
         "current_abstract": format_current_abstract_for_prompt(current_values),
         "current_keywords": format_current_keywords_for_prompt(current_values),
         "current_topics": format_current_topics_for_prompt(current_values),
