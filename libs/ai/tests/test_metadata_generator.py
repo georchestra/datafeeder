@@ -47,10 +47,9 @@ class TestPromptFormatting:
         assert format_keywords_for_prompt(many).count(", ") + 1 == _MAX_PROMPT_KEYWORDS
 
     def test_title_priority(self) -> None:
-        """The title being edited wins over the chosen one, then the table name."""
-        assert format_title_for_prompt("table", "Title", {"title": "Current"}) == "Current"
-        assert format_title_for_prompt("table", "Title", None) == "Title"
-        assert format_title_for_prompt("table", None, None) == "table"
+        """The title chosen by the user wins over the table name."""
+        assert format_title_for_prompt("table", "Title") == "Title"
+        assert format_title_for_prompt("table", None) == "table"
 
     def test_extra_context(self) -> None:
         assert format_extra_context_for_prompt(None) == ""

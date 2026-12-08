@@ -12,7 +12,6 @@ from ai.metadata_generator import (
 from ai.metadata_generator_models import (
     GeneratedMetadata,
     LlmMetadataDataSource,
-    LlmMetadataMode,
     Thesaurus,
 )
 from ai.providers import get_llm
@@ -301,8 +300,6 @@ def get_metadata_suggestions(
     integrity_link: IntegrityLink,
     settings: Settings,
     data_source: LlmMetadataDataSource = LlmMetadataDataSource.STAGING,
-    mode: LlmMetadataMode = LlmMetadataMode.REGENERATE,
-    current_values: dict[str, Any] | None = None,
     extra_context: str | None = None,
     field_stats: bool = False,
 ) -> GeneratedMetadata:
@@ -440,8 +437,6 @@ def get_metadata_suggestions(
                 topic_categories=topics,
                 system_prompt_path=system_prompt_path,
                 human_prompt_path=human_prompt_path,
-                mode=mode,
-                current_values=current_values if mode == LlmMetadataMode.REWRITE else None,
             )
         except Exception as e:
             logger.error(f"LLM metadata generation failed: {e}", exc_info=True)

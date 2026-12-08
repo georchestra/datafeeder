@@ -9,11 +9,6 @@ class Thesaurus(TypedDict):
     kw: list[tuple[str, str]]
 
 
-class LlmMetadataMode(str, Enum):
-    REGENERATE = "regenerate"
-    REWRITE = "rewrite"
-
-
 class LlmMetadataDataSource(str, Enum):
     STAGING = "staging"
     FINAL = "final"

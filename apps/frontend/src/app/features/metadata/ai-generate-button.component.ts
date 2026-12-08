@@ -1,5 +1,4 @@
 import { Component, computed, input, inject, signal } from '@angular/core'
-import { FormsModule } from '@angular/forms'
 import { NgIconComponent, provideIcons } from '@ng-icons/core'
 import {
   iconoirNavArrowDown,
@@ -48,7 +47,7 @@ const LLM_METADATA_DATA_SOURCE_FINAL: LlmMetadataDataSource = 'final'
 
 @Component({
   selector: 'app-ai-generate-button',
-  imports: [NgIconComponent, TranslatePipe, FormsModule, MatTooltipModule],
+  imports: [NgIconComponent, TranslatePipe, MatTooltipModule],
   templateUrl: './ai-generate-button.component.html',
   providers: [
     provideIcons({

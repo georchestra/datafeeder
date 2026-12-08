@@ -16,7 +16,6 @@ from ai.metadata_generator_models import (
     AttributeDescriptions,
     AttributeInfo,
     GeneratedMetadata,
-    LlmMetadataMode,
     Thesaurus,
 )
 from ai.utils import load_prompt
@@ -25,9 +24,7 @@ logger = logging.getLogger(__name__)
 MAX_KEYWORDS_PER_THESAURUS = 1024
 _MAX_PROMPT_KEYWORDS = 1024
 _MAX_PROMPT_TITLE_CHARS = 256
-_MAX_PROMPT_ABSTRACT_CHARS = 2048
 _MAX_PROMPT_KEYWORDS_CHARS = 16384
-_MAX_PROMPT_TOPICS_CHARS = 512
 _MAX_PROMPT_EXTRA_CONTEXT_CHARS = 1024
 ATTRIBUTE_BATCH_SIZE = 25
 MAX_CHOSEN_KEYWORDS = 12
@@ -101,46 +98,9 @@ def format_keywords_for_prompt(keywords: dict[str, Thesaurus] | None) -> str:
     )
 
 
-def format_title_for_prompt(
-    table_name: str,
-    title: str | None,
-    current_values: dict[str, Any] | None,
-) -> str:
+def format_title_for_prompt(table_name: str, title: str | None) -> str:
     """Resolve title value sent to the prompt."""
-    resolved_title = (
-        (current_values.get("title") if current_values else None) or title or table_name
-    )
-    return _truncate_text(_stringify_prompt_value(resolved_title), _MAX_PROMPT_TITLE_CHARS)
-
-
-def format_current_abstract_for_prompt(current_values: dict[str, Any] | None) -> str:
-    """Format current abstract value for rewrite mode context."""
-    if current_values and current_values.get("abstract"):
-        return _truncate_text(
-            _stringify_prompt_value(current_values.get("abstract")),
-            _MAX_PROMPT_ABSTRACT_CHARS,
-        )
-    return ""
-
-
-def format_current_keywords_for_prompt(current_values: dict[str, Any] | None) -> str:
-    """Format current keywords value for rewrite mode context."""
-    if current_values and current_values.get("keywords"):
-        return _truncate_text(
-            _stringify_prompt_value(current_values.get("keywords")),
-            _MAX_PROMPT_KEYWORDS_CHARS,
-        )
-    return ""
-
-
-def format_current_topics_for_prompt(current_values: dict[str, Any] | None) -> str:
-    """Format current topics value for rewrite mode context."""
-    if current_values and current_values.get("topics"):
-        return _truncate_text(
-            _stringify_prompt_value(current_values.get("topics")),
-            _MAX_PROMPT_TOPICS_CHARS,
-        )
-    return ""
+    return _truncate_text(_stringify_prompt_value(title or table_name), _MAX_PROMPT_TITLE_CHARS)
 
 
 def format_topics_for_prompt(topic_categories: list[str] | None) -> str:
@@ -172,8 +132,6 @@ def generate_metadata(
     topic_categories: list[str] | None = None,
     system_prompt_path: Path | str | None = None,
     human_prompt_path: Path | str | None = None,
-    mode: LlmMetadataMode = LlmMetadataMode.REGENERATE,
-    current_values: dict[str, Any] | None = None,
     raw_sample: str | None = None,
 ) -> GeneratedMetadata:
     """Generate dataset metadata using an LLM.
@@ -204,19 +162,10 @@ def generate_metadata(
     )
 
     inputs: dict[str, str] = {
-        "title": format_title_for_prompt(table_name, title, current_values),
+        "title": format_title_for_prompt(table_name, title),
         "columns_with_types": format_column_headers(column_names, column_types),
         "sample": format_sample(sample_rows, raw_sample),
-        "current_abstract": format_current_abstract_for_prompt(current_values),
-        "current_keywords": format_current_keywords_for_prompt(current_values),
-        "current_topics": format_current_topics_for_prompt(current_values),
         "extra_context": format_extra_context_for_prompt(extra_context),
-        "mode_instruction": (
-            "REWRITE — improve, rephrase and enrich the existing values if provided above. "
-            "Keep the meaning but make them clearer, more professional and more complete."
-            if mode == LlmMetadataMode.REWRITE
-            else "REGENERATE — For title only, minor rewording allowed to integrate current_abstract location if provided. Other fields: no reformulation."
-        ),
     }
 
     if keywords and topic_categories:

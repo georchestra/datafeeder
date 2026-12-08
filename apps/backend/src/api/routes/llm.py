@@ -1,11 +1,8 @@
 """LLM-powered metadata generation routes."""
 
-from typing import Any
-
 from ai.metadata_generator_models import (
     GeneratedMetadata,
     LlmMetadataDataSource,
-    LlmMetadataMode,
 )
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -24,9 +21,7 @@ router = APIRouter(prefix="/llm", tags=["LLM"])
 class GenerateMetadataRequest(BaseModel):
     """Request body for AI metadata generation."""
 
-    mode: LlmMetadataMode = LlmMetadataMode.REGENERATE
     data_source: LlmMetadataDataSource = LlmMetadataDataSource.STAGING
-    current_values: dict[str, Any] | None = None
     extra_context: str | None = None
     # Send statistics of the whole table instead of a few sample rows
     field_stats: bool = False
@@ -68,8 +63,6 @@ def generate_metadata_for_integrity_link(
             integrity_link,
             settings,
             data_source=body.data_source,
-            mode=body.mode,
-            current_values=body.current_values,
             extra_context=body.extra_context,
             field_stats=body.field_stats,
         )
