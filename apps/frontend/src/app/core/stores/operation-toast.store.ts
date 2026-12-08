@@ -16,11 +16,15 @@ export class OperationToastStore {
     this.add(`info.operation.${operationKey}`, 'info')
   }
 
+  addAISuccess(translationKey: string): void {
+    this.add(translationKey, 'ai')
+  }
+
   remove(id: string): void {
     this.toasts.update((toasts) => toasts.filter((t) => t.id !== id))
   }
 
-  private add(translationKey: string, type: 'error' | 'info'): void {
+  private add(translationKey: string, type: OperationToast['type']): void {
     const id = globalThis.crypto.randomUUID()
     this.toasts.update((toasts) => [...toasts, { id, translationKey, type }])
     globalThis.setTimeout(() => this.remove(id), TOAST_AUTO_DISMISS_MS)

@@ -52,6 +52,7 @@ WORKDIR /app
 # Copy workspace configuration and libs
 COPY pyproject.toml uv.lock ./
 COPY libs/data_manipulation ./libs/data_manipulation
+COPY libs/ai ./libs/ai
 COPY apps/backend ./apps/backend
 
 # Install dependencies from root of workspace (editable for hot-reload)
@@ -80,6 +81,7 @@ RUN addgroup --gid ${GID} georchestra_user && \
 # Copy workspace configuration and libs
 COPY pyproject.toml uv.lock ./
 COPY libs/data_manipulation ./libs/data_manipulation
+COPY libs/ai ./libs/ai
 COPY apps/backend ./apps/backend
 
 # Install production dependencies only, from root of workspace
@@ -156,6 +158,7 @@ RUN groupadd --gid ${GID} georchestra_user && \
 
 COPY pyproject.toml uv.lock ./
 COPY libs/data_manipulation ./libs/data_manipulation
+COPY libs/ai ./libs/ai
 COPY apps/backend ./apps/backend
 
 # chown in the same layer as the sync, so the venv isn't stored twice.

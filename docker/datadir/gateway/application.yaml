@@ -15,6 +15,11 @@ server:
 spring:
   cloud:
     gateway:
+      httpclient:
+        pool:
+          # Below Node's 5s keep-alive timeout (ng serve), otherwise the gateway reuses
+          # a connection the dev server already closed and answers 500 on lazy chunks.
+          max-idle-time: 4s
       filter:
         secure-headers:
           referrer-policy: strict-origin

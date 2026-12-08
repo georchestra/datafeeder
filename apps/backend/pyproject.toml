@@ -20,7 +20,8 @@ dependencies = [
     "fastapi[standard]==0.136.1",
     "uvicorn[standard]==0.46.0",
     "data_manipulation",
-    "sqlmodel==0.0.38",
+    "ai[phoenix,ollama,openrouter]",
+    "sqlmodel==0.0.50",
     "pyjwt==2.15.0",
     "pydantic==2.13.4",
     "pydantic-settings==2.14.2",
@@ -47,6 +48,7 @@ dev = [
 
 [tool.uv.sources]
 data_manipulation = { workspace = true }
+ai = { workspace = true }
 
 [tool.ruff]
 extend = "../../ruff.toml"
