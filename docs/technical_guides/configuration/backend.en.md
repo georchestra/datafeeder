@@ -49,7 +49,8 @@ counterpart.
 | `METADATA_GROUPS_LABEL_FILTER_REGEX` | Regex used to filter metadata groups shown in the authorization UI |
 | `DATA_GROUPS_LABEL_FILTER_REGEX` | Regex used to filter data groups shown in the GeoServer authorization UI |
 | `AIRFLOW_INTERNAL_URL` / `AIRFLOW_USERNAME` / `AIRFLOW_PASSWORD` | Airflow REST API used to trigger and monitor DAG runs |
-| `TASK_EXECUTOR` | Task execution engine: `AIRFLOW` (default) or `LOCAL` — see [Developing without Airflow](../contribute/local_executor.md) |
+| `TASK_EXECUTOR` | Task execution engine: `AIRFLOW` (default), `LOCAL` or `CELERY` — see the [local](../contribute/local_executor.md) and [Celery](../contribute/celery_executor.md) executors |
+| `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | Broker and result backend of the Celery worker, with `TASK_EXECUTOR=CELERY` (default: `redis://localhost:6379/0`) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Lifetime of issued access tokens, in minutes |
 | `ENCRYPTION_KEY` | Encrypts sensitive data at rest (e.g. HTTP Basic Auth credentials for FTP/URL sources) |
 | `SECRET_KEY` | Signs internal auth tokens used between the backend and Airflow callbacks |

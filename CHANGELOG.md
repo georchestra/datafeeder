@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Celery task executor**: `TASK_EXECUTOR=CELERY` runs staging and processing in a Celery worker,
+  and recurring re-ingestion with Celery beat, without Airflow (`make up-celery`). No task logs nor
+  run history in this mode.
+
+### Changed
+
+- The recurrence tab is hidden with `TASK_EXECUTOR=LOCAL`, and the events page with `LOCAL` and
+  `CELERY`, since these executors do not support them.
+
 ### Upgrade notes
 
 - **Data access rules of direct access datasets must be resynced.** These rules were saved but

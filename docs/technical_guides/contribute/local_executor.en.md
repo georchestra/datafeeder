@@ -63,17 +63,17 @@ DAG calling back.
   slot. Run state is an in-memory dict: it is lost whenever the backend process restarts (including
   `uvicorn --reload` picking up a code change), and there's no persistence or retry across restarts.
 - **No recurrence.** Scheduled/recurring re-ingestion (`apps/elt/dags/process-dag-generator.py`, the "refresh
-  from source" mode of `process_dag`) has no local equivalent — it fundamentally needs a real scheduler. This is
-  an Airflow-only feature; don't rely on schedules while testing with `TASK_EXECUTOR=LOCAL`.
+  from source" mode of `process_dag`) needs a real scheduler: the frontend hides the recurrence tab under `LOCAL`.
+  Use the [Celery executor](celery_executor.md) to test it without Airflow.
 - **No real logs.** `get_task_logs` only returns the last exception message + traceback for a failed run, kept
   in memory — there's no structured, persistent task log like Airflow's. `GET /airflow/dags/{dag_id}/runs/{intlink_id}`
   (DAG run history, used by the events page and the metadata status badge) also always returns an empty result
   under `LOCAL`, since it bypasses `BaseTaskExecutor` and talks to the Airflow API directly — there is no run
-  history to show.
+  history to show, so the frontend hides the events page.
 - **No timeout.** Airflow's `dagrun_timeout` / `"timed_out"` note mechanism isn't reproduced; `get_task_note`
   always returns `None`. A stuck ingestion (e.g. a source that hangs) will just occupy a thread pool slot
   indefinitely.
 
 None of this matters for the day-to-day loop of importing a file, mapping columns, and checking the published
-layer — which is what `LOCAL` is for. Reach for `make up` (`TASK_EXECUTOR=AIRFLOW`) as soon as you need
-to test recurrence, real task logs, or anything involving the scheduler.
+layer — which is what `LOCAL` is for. Reach for `make up-celery` (`TASK_EXECUTOR=CELERY`) to test recurrence, and
+for `make up` (`TASK_EXECUTOR=AIRFLOW`) as soon as you need real task logs or run history.

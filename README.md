@@ -54,6 +54,9 @@ make run-backend-with-local-task-executor
 cd apps/frontend && npm install && npm start
 ```
 
+To test recurrence without Airflow, use the Celery executor instead: `make up-celery`, then
+`make run-backend-with-celery-task-executor`.
+
 ## Application Access
 
 ### Gateway for the Authentication
@@ -91,13 +94,13 @@ The ELT application uses Apache Airflow for data orchestration and workflow mana
 - **Airflow API Documentation**: http://localhost:8081/docs
 - **Credentials**: `airflow/airflow`
 
-### Task Executors: Airflow
+### Task Executors
 
-The Datafeeder only supports one task execution engine: **Airflow** (default).
+`TASK_EXECUTOR` selects the task execution engine:
 
-- **Airflow**: Full-featured workflow orchestration with web UI, suitable for complex workflows
-
-We will consider adding support for other task execution engines in the future based on user feedback and demand.
+- **Airflow** (default): full-featured workflow orchestration with web UI, task logs and run history
+- **Local**: runs tasks in the backend process, without recurrence (see [Develop without Airflow](#develop-without-airflow))
+- **Celery**: runs tasks in a Celery worker and recurrences with Celery beat, without task logs nor run history
 
 ### GeoServer and GeoNetwork
 
