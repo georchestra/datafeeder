@@ -362,6 +362,12 @@ class TestAirflowDagRunByIntlinkPermission:
         result = get_dag_run_by_intlink("process_dag", INTLINK_ID, session, _owner_ctx(), [])
 
         assert result is mock_runs
+        mock_api.return_value.get_dag_runs.assert_called_once_with(
+            "process_dag",
+            run_id_prefix_pattern=f"{INTLINK_ID}_",
+            order_by=["-start_date"],
+            limit=20,
+        )
 
     @patch("src.api.routes.airflow.get_dag_run_api")
     def test_returns_result_for_admin(self, mock_api: MagicMock) -> None:
