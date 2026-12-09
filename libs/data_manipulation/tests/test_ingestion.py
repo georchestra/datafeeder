@@ -41,6 +41,13 @@ def layers() -> Iterator[MagicMock]:
         yield mock
 
 
+@pytest.fixture(autouse=True)
+def drop_staging_fid() -> Iterator[MagicMock]:
+    """No database: the primary key dropped after ogr2ogr is only recorded."""
+    with patch("data_manipulation.ingestion._drop_staging_fid") as mock:
+        yield mock
+
+
 @pytest.fixture
 def engine() -> Engine:
     # Engine creation does not open a connection; safe to use a fake URL.
@@ -510,9 +517,12 @@ class TestUrlDownloadIsStreamed:
 
 class TestIngestFileWithOgr2ogr:
     @patch("data_manipulation.ingestion.subprocess.run")
-    def test_builds_expected_command(self, mock_run: MagicMock, engine: Engine) -> None:
+    def test_builds_expected_command(
+        self, mock_run: MagicMock, drop_staging_fid: MagicMock, engine: Engine
+    ) -> None:
         mock_run.return_value = _completed()
         ingest_file_with_ogr2ogr("/tmp/data.geojson", "places", engine, schema="staging")
+        drop_staging_fid.assert_called_once_with(engine, "staging", "places")
 
         mock_run.assert_called_once()
         cmd = mock_run.call_args[0][0]
@@ -522,6 +532,8 @@ class TestIngestFileWithOgr2ogr:
         assert "staging.places" in cmd
         assert "-overwrite" in cmd
         assert "GEOMETRY_NAME=geom" in cmd
+        # Created under a name no source uses, then dropped: the staging table needs none
+        assert "FID=_ogr_fid" in cmd
         assert "SCHEMA=staging" in cmd
         # NOT NULL constraints from the source layer (e.g. WFS gml_id) must not
         # be propagated, otherwise COPY fails when the value is absent.

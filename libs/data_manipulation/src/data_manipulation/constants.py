@@ -1,6 +1,8 @@
 """Constants used across the data_manipulation library."""
 
 DEFAULT_GEOMETRY_COLUMN = "geom"
+# Primary key of the final tables, never taken from the staging table
+FID_COLUMN = "ogc_fid"
 DB_URI_PREFIX = "db://"
 
 # OGC API - Features serves GeoJSON, which RFC 7946 pins to WGS84 lon/lat. GDAL

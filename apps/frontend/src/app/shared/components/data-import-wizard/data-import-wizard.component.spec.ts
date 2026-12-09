@@ -2617,12 +2617,12 @@ describe('DataImportWizardComponent - Join', () => {
     expect(component.joinClashes()).toEqual(['code'])
   })
 
-  it('counts a joined column renamed id_datafeeder or geom as a clash', () => {
+  it('counts a joined column renamed ogc_fid or geom as a clash', () => {
     const { component } = createOnPreviewStep()
     component.join.set({
       ...JOIN,
       columns: [
-        { original_name: 'nom', new_name: 'id_datafeeder' },
+        { original_name: 'nom', new_name: 'ogc_fid' },
         { original_name: 'dept', new_name: 'geom' }
       ]
     })

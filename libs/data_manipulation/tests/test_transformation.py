@@ -103,6 +103,17 @@ class TestColumnSelection:
         assert "name" in sql
         assert "population" not in sql
 
+    @pytest.mark.parametrize(
+        "config", [None, IntegrityTransformation(columns=[ColumnConfig(original_name="ogc_fid")])]
+    )
+    def test_staging_primary_key_is_never_kept(
+        self, config: IntegrityTransformation | None
+    ) -> None:
+        # The final table gets its own ogc_fid, also when the source had one (re-ingestion)
+        table = Table("places", MetaData(schema="staging"), Column("ogc_fid", Integer))
+        tq = build_transformation_select(table, config)
+        assert "ogc_fid" not in str(tq.select)
+
     def test_rename_uses_new_name_label(self) -> None:
         table = _staging_table()
         config = IntegrityTransformation(
@@ -217,7 +228,7 @@ def _communes_table() -> Table:
         Column("name", Text),
         Column("dept", Integer),
         Column("geom", Text),
-        Column("id_datafeeder", Text),
+        Column("ogc_fid", Integer),
     )
 
 
@@ -315,10 +326,10 @@ class TestJoin:
         tq = build_transformation_select(_staging_table(), config, _communes_table())
         assert tq.property_columns.count("name") == 1
 
-    def test_joined_id_datafeeder_clashes_with_final_primary_key(self) -> None:
+    def test_joined_ogc_fid_clashes_with_final_primary_key(self) -> None:
         with pytest.raises(ValueError, match="clash"):
             build_transformation_select(
-                _staging_table(), _join(columns=["id_datafeeder"]), _communes_table()
+                _staging_table(), _join(columns=["ogc_fid"]), _communes_table()
             )
 
     def test_joined_geom_clashes_with_kept_staging_geom(self) -> None:
@@ -399,8 +410,8 @@ class TestJoin:
         with pytest.raises(ValueError, match="clash"):
             build_transformation_select(_staging_table(), config, _communes_table())
 
-    def test_joined_column_renamed_id_datafeeder_clashes(self) -> None:
-        config = _join(columns=[JoinedColumn(original_name="dept", new_name="id_datafeeder")])
+    def test_joined_column_renamed_ogc_fid_clashes(self) -> None:
+        config = _join(columns=[JoinedColumn(original_name="dept", new_name="ogc_fid")])
         with pytest.raises(ValueError, match="clash"):
             build_transformation_select(_staging_table(), config, _communes_table())
 

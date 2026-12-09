@@ -9,7 +9,6 @@ import zlib
 from collections.abc import Iterator
 from typing import IO, Any, LiteralString, cast
 
-from data_manipulation.transformation.sql_transform import ID_COLUMN
 from psycopg import Connection, errors, sql
 from pydantic import BaseModel, ValidationError
 
@@ -180,8 +179,6 @@ def _create_table(
         parts: list[sql.Composable] = [sql.Identifier(column.name), sql.SQL(column_type)]
         if column.not_null:
             parts.append(sql.SQL("NOT NULL"))
-        if column.name == ID_COLUMN and column.type == "uuid":
-            parts.append(sql.SQL("DEFAULT gen_random_uuid()"))
         column_definitions.append(sql.SQL(" ").join(parts))
     conn.execute(
         sql.SQL("CREATE TABLE {} ({})").format(table, sql.SQL(", ").join(column_definitions))
