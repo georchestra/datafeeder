@@ -40,8 +40,12 @@ def get_dag_run_by_intlink(
         return DAGRunCollectionResponse(dag_runs=[], total_entries=0)
 
     try:
+        # run_id_prefix_pattern is an index-friendly range scan, unlike run_id_pattern (ILIKE)
         dag_runs = get_dag_run_api().get_dag_runs(
-            dag_id, run_id_pattern=f"{intlink_id}_%", order_by=["-start_date"]
+            dag_id,
+            run_id_prefix_pattern=f"{intlink_id}_",
+            order_by=["-start_date"],
+            limit=limit,
         )
         return dag_runs
     except NotFoundException:
