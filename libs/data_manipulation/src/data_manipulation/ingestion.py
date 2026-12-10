@@ -114,6 +114,23 @@ def _run_ogr2ogr(command: list[str], *, context: str) -> None:
 _STAGING_FID_COLUMN = "_ogr_fid"
 
 
+def _has_only_null_geometries(engine: Engine, schema: str, table_name: str) -> bool:
+    """Whether the staging table has rows, none of them with a geometry.
+
+    Stops at the first geometry found: only a table without any is read whole.
+    """
+    table = f'"{schema}"."{table_name}"'
+    with engine.connect() as conn:
+        return bool(
+            conn.execute(
+                text(
+                    f"SELECT EXISTS (SELECT 1 FROM {table}) AND NOT EXISTS "
+                    f'(SELECT 1 FROM {table} WHERE "{DEFAULT_GEOMETRY_COLUMN}" IS NOT NULL)'
+                )
+            ).scalar()
+        )
+
+
 def _drop_staging_fid(engine: Engine, schema: str, table_name: str) -> None:
     """Drop the primary key ogr2ogr created in the staging table (see _STAGING_FID_COLUMN)."""
     with engine.begin() as conn:
@@ -599,6 +616,12 @@ def ingest_file_with_ogr2ogr(
     # --------
     _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
     _drop_staging_fid(engine, schema, table_name)
+
+    # A GeoJSON always declares a geometry, so GDAL can't tell before loading it.
+    if driver in GEOJSON_DRIVERS and _has_only_null_geometries(engine, schema, table_name):
+        raise Exception(
+            f"{Path(file_path).name} is GeoJSON but none of its features has a geometry"
+        )
 
     # The backend's guess comes from the extension or MIME type: record the driver that
     # read the content as the table's comment. Not ogr2ogr's -lco DESCRIPTION, which

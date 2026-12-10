@@ -58,6 +58,7 @@ def driver() -> Iterator[MagicMock]:
     with (
         patch("data_manipulation.ingestion._identify_driver", return_value=None) as mock,
         patch("data_manipulation.ingestion._looks_like_json", return_value=False),
+        patch("data_manipulation.ingestion._has_only_null_geometries", return_value=False),
     ):
         yield mock
 
@@ -538,6 +539,16 @@ class TestIngestFileWithOgr2ogr:
         with pytest.raises(Exception, match="data.json is JSON but not GeoJSON"):
             ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
         mock_run.assert_not_called()
+
+    @patch("data_manipulation.ingestion._has_only_null_geometries", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_geojson_without_geometries_is_rejected(
+        self, mock_run: MagicMock, _null: MagicMock, driver: MagicMock, engine: Engine
+    ) -> None:
+        driver.return_value = "JSONFG"
+        mock_run.return_value = _completed()
+        with pytest.raises(Exception, match="none of its features has a geometry"):
+            ingest_file_with_ogr2ogr("/tmp/export.json", "places", engine)
 
     @pytest.mark.parametrize("identified", ["JSONFG", None])
     @patch("data_manipulation.ingestion.subprocess.run")
