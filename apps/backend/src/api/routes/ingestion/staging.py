@@ -15,13 +15,14 @@ from data_manipulation import (
 )
 from data_manipulation.constants import FID_COLUMN
 from data_manipulation.database import schema_exists, table_exists
+from data_manipulation.ingestion import GEOJSON_DRIVERS
 from data_manipulation.logging import configure_logging
 from data_manipulation.models import ForceProjection as DataManipulationForceProjection
 from data_manipulation.utils import build_db_uri, sanitize_name
 from data_manipulation.validators import validate_schema_name, validate_table_name
 from fastapi import APIRouter, Body, File, Form, Header, HTTPException, Query, UploadFile
 from pydantic import ValidationError
-from sqlalchemy import MetaData, Table, func, select
+from sqlalchemy import MetaData, Table, func, inspect, select
 from sqlalchemy.orm.attributes import flag_modified
 from starlette.concurrency import run_in_threadpool
 
@@ -97,6 +98,31 @@ def _remove_staging_table(staging_table_name: str) -> None:
         logger.info(f"Successfully removed staging table: {staging_table_name}")
     except Exception as e:
         logger.error(f"Error removing staging table {staging_table_name}: {e}")
+
+
+def _staged_file_type(integrity_link: IntegrityLink) -> FileType | None:
+    """File type of the GDAL driver ingestion recorded in the staging table's comment,
+    which replaces the one guessed from the extension or MIME type; None unless the
+    driver is of the GeoJSON family.
+
+    Only file sources record one: a database or OGC table may bring its own comment along.
+    """
+    if not integrity_link.staging_table_name or integrity_link.source_import_type not in (
+        ImportType.FILE,
+        ImportType.URL,
+        ImportType.FTP,
+    ):
+        return None
+    try:
+        comment = inspect(data_engine).get_table_comment(
+            integrity_link.staging_table_name, schema=get_staging_schema()
+        )["text"]
+    except Exception as e:
+        logger.warning(
+            f"Could not read the comment of staging table {integrity_link.staging_table_name}: {e}"
+        )
+        return None
+    return FileType.GEOJSON if comment in GEOJSON_DRIVERS else None
 
 
 class _ImportSourceResult:
@@ -768,6 +794,9 @@ def dag_success_callback(
         else integrity_link.created_at
     )
     integrity_link.staging_retrieve_time = now - created_at
+    integrity_link.source_file_type = (
+        _staged_file_type(integrity_link) or integrity_link.source_file_type
+    )
     session.commit()
     session.refresh(integrity_link)
 

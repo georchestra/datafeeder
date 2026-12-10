@@ -12,8 +12,9 @@ from urllib.request import urlretrieve
 
 import chardet
 import requests
-from sqlalchemy import text
+from sqlalchemy import MetaData, Table, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.schema import SetTableComment
 
 from data_manipulation.constants import (
     DEFAULT_GEOMETRY_COLUMN,
@@ -44,6 +45,8 @@ _WESTERN_LATIN_FALLBACK = frozenset(
 _SHAPEFILE_SIDECAR_SUFFIXES = frozenset(
     {".shx", ".dbf", ".prj", ".cpg", ".sbn", ".sbx", ".qix", ".fbn", ".fbx", ".ain", ".aih"}
 )
+# GDAL drivers of the GeoJSON family.
+GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
 
 
 def _build_pg_connection_string(engine: Engine) -> str:
@@ -596,6 +599,15 @@ def ingest_file_with_ogr2ogr(
     # --------
     _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
     _drop_staging_fid(engine, schema, table_name)
+
+    # The backend's guess comes from the extension or MIME type: record the driver that
+    # read the content as the table's comment. Not ogr2ogr's -lco DESCRIPTION, which
+    # moves the geometry column last.
+    if driver is not None:
+        with engine.begin() as conn:
+            conn.execute(
+                SetTableComment(Table(table_name, MetaData(), schema=schema, comment=driver))
+            )
 
 
 def ingest_data_from_url_into_postgis(

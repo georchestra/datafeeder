@@ -18,7 +18,7 @@ from src.api.routes.ingestion.staging import (
     get_staging_metadata,
 )
 from src.core.config import CopySourceDatabase
-from src.models.data_import import ImportType
+from src.models.data_import import FileType, ImportType
 from src.services.georchestra import GeorchestraContext
 
 
@@ -483,6 +483,41 @@ class TestGetStagingMetadataTitleFallback:
         )
 
         assert result.title == ".hidden"
+
+
+class TestStagedFileType:
+    @pytest.mark.parametrize(
+        ("import_type", "comment", "guessed", "expected"),
+        [
+            # A GeoJSON named .json: the content wins over the extension.
+            (ImportType.FILE, "GeoJSON", FileType.JSON, FileType.GEOJSON),
+            (ImportType.URL, "CSV", FileType.CSV, FileType.CSV),
+            # A comment the source table brought along is not ingestion's.
+            (ImportType.DATABASE, "GeoJSON", None, None),
+        ],
+    )
+    @patch("src.api.routes.ingestion.staging.delete_temp_file")
+    @patch("src.api.routes.ingestion.staging.inspect")
+    def test_success_callback_saves_the_file_type_found_by_ingestion(
+        self,
+        mock_inspect: MagicMock,
+        mock_delete: MagicMock,
+        import_type: ImportType,
+        comment: str | None,
+        guessed: FileType | None,
+        expected: FileType | None,
+    ) -> None:
+        mock_link = MagicMock()
+        mock_link.source_file_type = guessed
+        mock_link.source_import_type = import_type
+        mock_link.created_at = datetime.now(timezone.utc)
+        mock_inspect.return_value.get_table_comment.return_value = {"text": comment}
+        mock_session = MagicMock()
+        mock_session.get.return_value = mock_link
+
+        dag_success_callback(session=mock_session, integrity_link_id=str(uuid4()))
+
+        assert mock_link.source_file_type == expected
 
 
 class TestEditStagingDatabase:
