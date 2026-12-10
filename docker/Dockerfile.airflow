@@ -7,7 +7,7 @@ ARG GDAL_VERSION=3.13.3
 # ============================================================================
 # GDAL stage: the ELT shells out to ogr2ogr (see
 # libs/data_manipulation/src/data_manipulation/ingestion.py) and needs
-# GDAL >= 3.13 with the Parquet and PostgreSQL drivers.
+# GDAL >= 3.13 with the Parquet and PostgreSQL drivers, and jq for JSON sources.
 #
 # The official image (Debian 13) has the PGDG apt repository, which ships
 # gdal-bin 3.13, but without the Parquet driver: Debian has no Arrow package
@@ -19,6 +19,7 @@ RUN micromamba create -y -q -p /opt/gdal -c conda-forge --override-channels \
       "libgdal-core=${GDAL_VERSION}" \
       "libgdal-pg=${GDAL_VERSION}" \
       "libgdal-arrow-parquet=${GDAL_VERSION}" \
+      jq \
  && micromamba clean -a -y -q
 
 # ============================================================================

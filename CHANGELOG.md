@@ -17,6 +17,12 @@
   WHERE l.source_import_type = 'direct_access' AND r.rule_type = 'DATA';
   ```
 
+### Added
+
+- Tabular JSON sources (an array of objects, not GeoJSON) are ingested like a CSV, without geometry.
+  The ingestion runs `jq` on them: the Airflow and local executor images now ship it, and a
+  host-run backend needs it installed.
+
 ### Fixed
 
 - GeoServer layer of direct access datasets: data access rules are synced to the GeoServer ACL, the

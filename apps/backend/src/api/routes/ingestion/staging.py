@@ -15,7 +15,7 @@ from data_manipulation import (
 )
 from data_manipulation.constants import FID_COLUMN
 from data_manipulation.database import schema_exists, table_exists
-from data_manipulation.ingestion import GEOJSON_DRIVERS
+from data_manipulation.ingestion import GEOJSON_DRIVERS, JQ_DRIVER
 from data_manipulation.logging import configure_logging
 from data_manipulation.models import ForceProjection as DataManipulationForceProjection
 from data_manipulation.utils import build_db_uri, sanitize_name
@@ -103,7 +103,7 @@ def _remove_staging_table(staging_table_name: str) -> None:
 def _staged_file_type(integrity_link: IntegrityLink) -> FileType | None:
     """File type of the GDAL driver ingestion recorded in the staging table's comment,
     which replaces the one guessed from the extension or MIME type; None unless the
-    driver is of the GeoJSON family.
+    driver is of the GeoJSON family, or jq for a tabular JSON.
 
     Only file sources record one: a database or OGC table may bring its own comment along.
     """
@@ -122,6 +122,8 @@ def _staged_file_type(integrity_link: IntegrityLink) -> FileType | None:
             f"Could not read the comment of staging table {integrity_link.staging_table_name}: {e}"
         )
         return None
+    if comment == JQ_DRIVER:
+        return FileType.JSON
     return FileType.GEOJSON if comment in GEOJSON_DRIVERS else None
 
 
