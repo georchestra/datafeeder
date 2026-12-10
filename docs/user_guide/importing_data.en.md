@@ -9,7 +9,7 @@ The import wizard supports the following source types:
 
 | Source     | Description                                                             |
 |------------|--------------------------------------------------------------------------|
-| **File**   | CSV, GeoPackage, GeoJSON, zipped Shapefile, Parquet or GeoParquet upload |
+| **File**   | CSV, GeoPackage, GeoJSON, JSON (an array of objects, without geometry), zipped Shapefile, Parquet or GeoParquet upload |
 | **URL**    | Same file formats, fetched from a remote HTTP(S) URL                     |
 | **FTP**    | Same file formats, fetched from an FTP server                            |
 | **Database** | A table or query read from one of the configured source databases      |

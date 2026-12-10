@@ -16,7 +16,8 @@ worker memory at idle. The providers the ELT needs (celery, fab, postgres) and t
 dependencies are installed from `apps/elt/uv.lock`; the providers and the celery stack are pinned to Airflow's
 constraints file for the Airflow version, so bump them together. The ingestion code shells out to `ogr2ogr` and needs
 GDAL >= 3.13 with the Parquet driver, which no Debian package provides, so GDAL is installed from conda-forge into
-`/opt/gdal`. See the header of `docker/Dockerfile.airflow` for the details.
+`/opt/gdal`. See the header of `docker/Dockerfile.airflow` for the details. It also runs `jq` on JSON sources that are
+not GeoJSON, installed the same way.
 
 ## Key settings
 

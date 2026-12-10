@@ -25,7 +25,7 @@ dataset's state and to keep it up to date over time.
 Datafeeder is a data ingestion module for geOrchestra. It manages the full lifecycle of a dataset (geospatial or
 not): upload/sourcing → staging → transformation → publication → recurring refresh.
 
-It supports CSV, GeoPackage, GeoJSON, zipped Shapefile, Parquet and GeoParquet files, as well as OGC services
+It supports CSV, GeoPackage, GeoJSON, tabular JSON, zipped Shapefile, Parquet and GeoParquet files, as well as OGC services
 (WFS / OGC API Features), FTP and database sources.
 
 - **[User guide](user_guide/index.md)**: how to import, transform, publish and maintain a dataset day to day.

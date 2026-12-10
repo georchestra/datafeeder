@@ -491,6 +491,8 @@ class TestStagedFileType:
         [
             # A GeoJSON named .json: the content wins over the extension.
             ("GeoJSON", FileType.JSON, FileType.GEOJSON),
+            # A tabular JSON served as application/json, guessed as GeoJSON.
+            ("jq", FileType.GEOJSON, FileType.JSON),
             ("CSV", FileType.CSV, FileType.CSV),
             (None, FileType.JSON, FileType.JSON),
         ],

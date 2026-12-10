@@ -192,7 +192,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
         source_layer: str | None,
         source_protocol: str | None,
     ) -> str | None:
-        """Ingest the source, and return the GDAL driver that read it when it is a file."""
+        """Ingest the source, and return the GDAL driver that read it, or jq, when it is a file."""
         schema = get_staging_schema()
         match source_type:
             case "FILE":

@@ -9,7 +9,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 LOG_DIR = "/opt/airflow/logs"
-# XCom of an ingest task: the GDAL driver that read the source file.
+# XCom of an ingest task: the GDAL driver that read the source file, or jq.
 SOURCE_DRIVER_XCOM_KEY = "source_driver"
 
 

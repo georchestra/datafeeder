@@ -3,12 +3,14 @@
 ``ogr2ogr``/GDAL is not installed in the unit-test environment, so every test
 mocks ``subprocess.run`` (and the network helpers) and asserts on the command
 that *would* be executed.  ``ogrinfo`` is stubbed out by the ``layers`` fixture,
-``gdalmanage`` by the ``driver`` fixture.
+``gdalmanage`` by the ``driver`` fixture.  Only the jq program runs for real, where
+``jq`` is installed.
 Full integration runs in the Docker image.
 """
 
 import json
 import logging
+import shutil
 import struct
 import subprocess
 import zipfile
@@ -21,6 +23,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
 from data_manipulation.ingestion import (
+    _JQ_TABULAR_TO_GEOJSON,  # type: ignore[reportPrivateUsage]
     _build_pg_connection_string,  # type: ignore[reportPrivateUsage]
     _detect_shapefile_encoding,  # type: ignore[reportPrivateUsage]
     _identify_driver,  # type: ignore[reportPrivateUsage]
@@ -41,6 +44,13 @@ from data_manipulation.ingestion import (
 def layers() -> Iterator[MagicMock]:
     """Stand in for ogrinfo: a single-layer source unless a test says otherwise."""
     with patch("data_manipulation.ingestion._list_layers", return_value={"layer": True}) as mock:
+        yield mock
+
+
+@pytest.fixture
+def utf8() -> Iterator[MagicMock]:
+    """Stand in for the encoding check of a JSON source that is not on disk."""
+    with patch("data_manipulation.ingestion._require_utf8") as mock:
         yield mock
 
 
@@ -530,13 +540,85 @@ class TestUrlDownloadIsStreamed:
 
 
 class TestIngestFileWithOgr2ogr:
+    @pytest.mark.usefixtures("utf8")
     @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
     @patch("data_manipulation.ingestion.subprocess.run")
-    def test_plain_json_is_rejected_before_ogr2ogr(
+    def test_tabular_json_goes_through_jq(
         self, mock_run: MagicMock, _json: MagicMock, engine: Engine
     ) -> None:
-        with pytest.raises(Exception, match="data.json is JSON but not GeoJSON"):
+        mock_run.return_value = _completed()
+        # Returned so the backend reports JSON, whatever it guessed.
+        assert ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine) == "jq"
+        jq, ogr2ogr = (c.args[0] for c in mock_run.call_args_list)
+        assert jq[0] == "jq" and jq[-1] == "/tmp/data.json"
+        # ogr2ogr reads jq's output, written to a temporary file, without a geometry column.
+        assert ogr2ogr[4] == mock_run.call_args_list[0].kwargs["stdout"].name
+        assert ogr2ogr[-2:] == ["-nlt", "NONE"]
+
+    @pytest.mark.usefixtures("utf8")
+    @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_json_that_is_not_tabular_is_rejected(
+        self, mock_run: MagicMock, _json: MagicMock, engine: Engine
+    ) -> None:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=["jq"], returncode=5, stdout="", stderr="jq: error: not an array of objects"
+        )
+        with pytest.raises(Exception, match="data.json is JSON but not tabular"):
             ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
+        mock_run.assert_called_once()
+
+    @pytest.mark.usefixtures("utf8")
+    @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_jq_running_too_long_is_reported(
+        self, mock_run: MagicMock, _json: MagicMock, engine: Engine
+    ) -> None:
+        mock_run.side_effect = subprocess.TimeoutExpired(cmd=["jq"], timeout=300)
+        with pytest.raises(Exception, match="not tabular: jq timed out after 300 seconds"):
+            ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
+
+    @pytest.mark.skipif(shutil.which("jq") is None, reason="jq is not installed")
+    @pytest.mark.parametrize(
+        ("document", "features"),
+        [
+            ('[{"a": 1, "b": {"c": 2}}, {"a": 3}]', [{"a": 1, "b": {"c": 2}}, {"a": 3}]),
+            ("[]", None),
+            ('{"a": 1}', None),
+            ('[{"a": 1}, 2]', None),
+            # No column to create: GDAL drops an empty key.
+            ('[{}, {"": 1}]', None),
+        ],
+    )
+    def test_jq_program_wraps_only_an_array_of_objects_with_keys(
+        self, tmp_path: Path, document: str, features: list[dict[str, object]] | None
+    ) -> None:
+        source = tmp_path / "data.json"
+        source.write_text(document)
+        result = subprocess.run(
+            ["jq", "-c", _JQ_TABULAR_TO_GEOJSON, str(source)], capture_output=True, text=True
+        )
+        if features is None:
+            assert result.returncode != 0
+            assert "not an array of objects with at least one key" in result.stderr
+        else:
+            assert json.loads(result.stdout) == {
+                "type": "FeatureCollection",
+                "features": [
+                    {"type": "Feature", "properties": properties, "geometry": None}
+                    for properties in features
+                ],
+            }
+
+    @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_json_that_is_not_utf8_is_rejected_before_jq(
+        self, mock_run: MagicMock, _json: MagicMock, tmp_path: Path, engine: Engine
+    ) -> None:
+        source = tmp_path / "data.json"
+        source.write_bytes('[{"nom": "Genève"}]'.encode("latin-1"))
+        with pytest.raises(Exception, match="data.json is not encoded in UTF-8"):
+            ingest_file_with_ogr2ogr(str(source), "places", engine)
         mock_run.assert_not_called()
 
     @pytest.mark.parametrize("identified", ["JSONFG", None])
