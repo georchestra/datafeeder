@@ -533,12 +533,33 @@ class TestUrlDownloadIsStreamed:
 class TestIngestFileWithOgr2ogr:
     @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
     @patch("data_manipulation.ingestion.subprocess.run")
-    def test_plain_json_is_rejected_before_ogr2ogr(
+    def test_tabular_json_goes_through_jq(
         self, mock_run: MagicMock, _json: MagicMock, engine: Engine
     ) -> None:
-        with pytest.raises(Exception, match="data.json is JSON but not GeoJSON"):
+        mock_run.return_value = _completed()
+        with patch.object(engine, "begin") as begin:
             ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
-        mock_run.assert_not_called()
+
+        # Recorded so the backend reports JSON, whatever it guessed.
+        execute = begin.return_value.__enter__.return_value.execute
+        assert execute.call_args.args[0].element.comment == "jq"
+        jq, ogr2ogr = (c.args[0] for c in mock_run.call_args_list)
+        assert jq[0] == "jq" and jq[-1] == "/tmp/data.json"
+        # ogr2ogr reads jq's output, written to a temporary file, without a geometry column.
+        assert ogr2ogr[4] == mock_run.call_args_list[0].kwargs["stdout"].name
+        assert ogr2ogr[-2:] == ["-nlt", "NONE"]
+
+    @patch("data_manipulation.ingestion._looks_like_json", return_value=True)
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_json_that_is_not_tabular_is_rejected(
+        self, mock_run: MagicMock, _json: MagicMock, engine: Engine
+    ) -> None:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=["jq"], returncode=5, stdout="", stderr="jq: error: not an array of objects"
+        )
+        with pytest.raises(Exception, match="data.json is JSON but not tabular"):
+            ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
+        mock_run.assert_called_once()
 
     @patch("data_manipulation.ingestion._has_only_null_geometries", return_value=True)
     @patch("data_manipulation.ingestion.subprocess.run")

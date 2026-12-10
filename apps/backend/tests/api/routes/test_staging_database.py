@@ -491,6 +491,8 @@ class TestStagedFileType:
         [
             # A GeoJSON named .json: the content wins over the extension.
             (ImportType.FILE, "GeoJSON", FileType.JSON, FileType.GEOJSON),
+            # A tabular JSON served as application/json, guessed as GeoJSON.
+            (ImportType.URL, "jq", FileType.GEOJSON, FileType.JSON),
             (ImportType.URL, "CSV", FileType.CSV, FileType.CSV),
             # A comment the source table brought along is not ingestion's.
             (ImportType.DATABASE, "GeoJSON", None, None),

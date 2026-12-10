@@ -42,6 +42,8 @@ Parquet driver that `FileType.PARQUET` accepts.
 `LocalTaskExecutor` picks that up at startup and installs a small `ogr2ogr` wrapper (using the host's own `docker`
 CLI, so no extra setup is needed) that runs `docker exec datafeeder-gdal ogr2ogr ...` instead of a local binary.
 
+JSON sources that are not GeoJSON also go through `jq`, which is not wrapped: it must be installed on the host.
+
 ## What it actually runs
 
 `LocalTaskExecutor` only covers the flows the backend itself triggers:

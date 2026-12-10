@@ -1,4 +1,5 @@
 import codecs
+import contextlib
 import json
 import logging
 import re
@@ -46,6 +47,16 @@ _WESTERN_LATIN_FALLBACK = frozenset(
 _SHAPEFILE_SIDECAR_SUFFIXES = frozenset(
     {".shx", ".dbf", ".prj", ".cpg", ".sbn", ".sbx", ".qix", ".fbn", ".fbx", ".ain", ".aih"}
 )
+# jq program run on a JSON source GDAL does not read: it must be an array of objects,
+# each wrapped as a GeoJSON feature for ogr2ogr. Not empty: the table would have no column.
+_JQ_TABULAR_TO_GEOJSON = (
+    'if type == "array" and length > 0 and all(.[]; type == "object")'
+    ' then {type: "FeatureCollection",'
+    ' features: map({type: "Feature", properties: ., geometry: null})}'
+    ' else error("not a non-empty array of objects") end'
+)
+# Recorded in place of a GDAL driver for a JSON source that went through jq.
+JQ_DRIVER = "jq"
 # GDAL drivers of the GeoJSON family.
 GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
 
@@ -574,56 +585,64 @@ def ingest_file_with_ogr2ogr(
     source = _resolve_zip_source(file_path)
     # On the resolved path, so the file inside an archive is the one identified.
     driver = _identify_driver(source)
-    # A member of an archive can't be opened by path: left to ogr2ogr's own error.
-    if driver is None and source == file_path and _looks_like_json(file_path):
-        raise Exception(
-            f"{Path(file_path).name} is JSON but not GeoJSON: plain JSON sources are not "
-            "supported yet"
-        )
-    file_path = source
-    # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
-    source_layer = _select_layer(file_path) if check_layers else None
+    with contextlib.ExitStack() as cleanup:
+        tabular_json_options: list[str] = []
+        # A member of an archive can't be opened by path: left to ogr2ogr's own error.
+        if driver is None and source == file_path and _looks_like_json(file_path):
+            geojson = cleanup.enter_context(tempfile.NamedTemporaryFile("w", suffix=".geojson"))
+            _run_tool(
+                ["jq", "-c", _JQ_TABULAR_TO_GEOJSON, file_path],
+                failure=f"{Path(file_path).name} is JSON but not tabular",
+                stdout=geojson,
+            )
+            # No geometry column, as for a CSV.
+            source, tabular_json_options = geojson.name, ["-nlt", "NONE"]
+            driver = JQ_DRIVER
+        file_path = source
+        # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
+        source_layer = _select_layer(file_path) if check_layers else None
 
-    pg_connection = _build_pg_connection_string(engine)
+        pg_connection = _build_pg_connection_string(engine)
 
-    command = [
-        "ogr2ogr",
-        "-f",
-        "PostgreSQL",
-        pg_connection,
-        file_path,
-        # Positional source layer: only this one is copied
-        *([source_layer] if source_layer else []),
-        "-nln",
-        f"{schema}.{table_name}",
-        "-overwrite",
-        "-forceNullable",
-        # Single geometries (e.g. a shapefile of simple Polygons) are promoted to
-        # their Multi* equivalent so a later chunk/feature that happens to be a
-        # Multi* geometry doesn't clash with the column type PostGIS inferred
-        # from the first rows.
-        "-nlt",
-        "PROMOTE_TO_MULTI",
-        "-lco",
-        f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
-        "-lco",
-        f"FID={_STAGING_FID_COLUMN}",
-        "-lco",
-        f"SCHEMA={schema}",
-    ]
+        command = [
+            "ogr2ogr",
+            "-f",
+            "PostgreSQL",
+            pg_connection,
+            file_path,
+            # Positional source layer: only this one is copied
+            *([source_layer] if source_layer else []),
+            "-nln",
+            f"{schema}.{table_name}",
+            "-overwrite",
+            "-forceNullable",
+            # Single geometries (e.g. a shapefile of simple Polygons) are promoted to
+            # their Multi* equivalent so a later chunk/feature that happens to be a
+            # Multi* geometry doesn't clash with the column type PostGIS inferred
+            # from the first rows.
+            "-nlt",
+            "PROMOTE_TO_MULTI",
+            "-lco",
+            f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
+            "-lco",
+            f"FID={_STAGING_FID_COLUMN}",
+            "-lco",
+            f"SCHEMA={schema}",
+            *tabular_json_options,
+        ]
 
-    # Only set when the shapefile has no .cpg and is not UTF-8; otherwise GDAL's
-    # own handling (.cpg, or UTF-8 by default) is already correct.
-    if shape_encoding is not None:
-        command += ["--config", "SHAPE_ENCODING", shape_encoding]
+        # Only set when the shapefile has no .cpg and is not UTF-8; otherwise GDAL's
+        # own handling (.cpg, or UTF-8 by default) is already correct.
+        if shape_encoding is not None:
+            command += ["--config", "SHAPE_ENCODING", shape_encoding]
 
-    logger.info(f"Running ogr2ogr to ingest {file_path} into {schema}.{table_name}")
+        logger.info(f"Running ogr2ogr to ingest {file_path} into {schema}.{table_name}")
 
-    # --------
-    # WARNING: don't log the command as the PG connection string contains credentials
-    # --------
-    _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
-    _drop_staging_fid(engine, schema, table_name)
+        # --------
+        # WARNING: don't log the command as the PG connection string contains credentials
+        # --------
+        _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
+        _drop_staging_fid(engine, schema, table_name)
 
     # A GeoJSON always declares a geometry, so GDAL can't tell before loading it.
     if driver in GEOJSON_DRIVERS and _has_only_null_geometries(engine, schema, table_name):
