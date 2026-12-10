@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import IO
 from urllib.error import URLError
 from urllib.parse import quote, unquote, urlparse
 from urllib.request import urlretrieve
@@ -439,22 +440,29 @@ def _resolve_zip_source(file_path: str) -> str:
     return source
 
 
-def _run_gdal_tool(command: list[str], *, failure: str) -> str:
-    """Run a GDAL command-line tool and return its standard output.
+def _run_tool(command: list[str], *, failure: str, stdout: IO[str] | None = None) -> str:
+    """Run a command-line tool (GDAL, jq) and return its standard output, or write it
+    to *stdout* when given.
 
     Raises with *failure* and the tool's stderr when it fails, or when it is not installed.
     """
     binary = command[0]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+        result = subprocess.run(
+            command,
+            stdout=stdout or subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+        )
     except FileNotFoundError as exc:
         logger.error("%s binary not found: %s", binary, failure)
-        raise Exception(f"{binary} (GDAL) is not installed or not on PATH") from exc
+        raise Exception(f"{binary} is not installed or not on PATH") from exc
     if result.returncode != 0:
         stderr = result.stderr.strip()
         logger.error("%s failed. %s: %s", binary, failure, stderr)
         raise Exception(f"{failure}: {stderr}")
-    return result.stdout
+    return result.stdout or ""
 
 
 def _list_layers(source: str) -> dict[str, bool]:
@@ -466,7 +474,7 @@ def _list_layers(source: str) -> dict[str, bool]:
     # Counts and extents can require a full scan of the source: skip them, only
     # the layer names are needed.
     command = ["ogrinfo", "-json", "-ro", "-so", "-nocount", "-noextent", "-nomd", source]
-    stdout = _run_gdal_tool(command, failure=f"Could not read the layers of {Path(source).name}")
+    stdout = _run_tool(command, failure=f"Could not read the layers of {Path(source).name}")
     try:
         return {
             layer["name"]: bool(layer.get("geometryFields"))
@@ -521,7 +529,7 @@ def _identify_driver(file_path: str) -> str | None:
     ``gdalmanage identify`` runs each driver's quick check on the first bytes, so it
     costs the same on a multi-GB file, unlike opening it with ogrinfo.
     """
-    output = _run_gdal_tool(
+    output = _run_tool(
         ["gdalmanage", "identify", file_path],
         failure=f"Could not identify the format of {Path(file_path).name}",
     ).strip()
