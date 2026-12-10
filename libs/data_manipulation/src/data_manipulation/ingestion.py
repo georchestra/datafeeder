@@ -44,6 +44,8 @@ _WESTERN_LATIN_FALLBACK = frozenset(
 _SHAPEFILE_SIDECAR_SUFFIXES = frozenset(
     {".shx", ".dbf", ".prj", ".cpg", ".sbn", ".sbx", ".qix", ".fbn", ".fbx", ".ain", ".aih"}
 )
+# GDAL drivers of the GeoJSON family.
+GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
 
 
 def _build_pg_connection_string(engine: Engine) -> str:
@@ -125,7 +127,7 @@ def ingest_data_from_file_into_postgis(
     engine: Engine,
     schema: str = DEFAULT_SCHEMA,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from a file into a PostGIS table.
 
     Args:
@@ -135,13 +137,16 @@ def ingest_data_from_file_into_postgis(
         schema: Target schema (default: public)
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     logger.info(f"Ingesting data from file {file_path} into table {table_name}")
 
     try:
         # Read data with encoding handling, use the url function,
         # the path to the file is always an url, even for local files
-        ingest_data_from_url_into_postgis(
+        return ingest_data_from_url_into_postgis(
             file_path, table_name, engine, schema, reject_multi_layer_gpkg=reject_multi_layer_gpkg
         )
     except Exception as e:
@@ -156,7 +161,7 @@ def ingest_data_from_ftp_into_postgis(
     schema: str = DEFAULT_SCHEMA,
     auth: tuple[str, str] | None = None,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from an FTP URL into a PostGIS table.
 
     Args:
@@ -167,6 +172,9 @@ def ingest_data_from_ftp_into_postgis(
         auth: Optional tuple of (username, password) for FTP authentication
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     logger.info(f"Ingesting data from FTP {url} into table {table_name}")
 
@@ -200,7 +208,7 @@ def ingest_data_from_ftp_into_postgis(
             # Download FTP file using urlretrieve
             urlretrieve(ftp_url_with_auth, temp_file_path)
 
-            ingest_file_with_ogr2ogr(
+            return ingest_file_with_ogr2ogr(
                 str(temp_file_path), table_name, engine, schema, reject_multi_layer_gpkg
             )
 
@@ -522,7 +530,7 @@ def ingest_file_with_ogr2ogr(
     engine: Engine,
     schema: str = DEFAULT_SCHEMA,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest a geospatial file into a PostGIS table using ogr2ogr.
 
     ZIP archives are addressed through GDAL's ``/vsizip/`` virtual filesystem
@@ -536,6 +544,9 @@ def ingest_file_with_ogr2ogr(
         reject_multi_layer_gpkg: Import only the layer of a GeoPackage, and raise when it
             holds several, instead of letting ogr2ogr keep only the last one (see
             :func:`_select_layer`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     validate_table_name(table_name, max_length=POSTGIS_TABLE_NAME_MAX_LENGTH)
     validate_schema_name(schema)
@@ -596,6 +607,7 @@ def ingest_file_with_ogr2ogr(
     # --------
     _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
     _drop_staging_fid(engine, schema, table_name)
+    return driver
 
 
 def ingest_data_from_url_into_postgis(
@@ -605,7 +617,7 @@ def ingest_data_from_url_into_postgis(
     schema: str = DEFAULT_SCHEMA,
     auth: tuple[str, str] | None = None,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from a URL into a PostGIS table.
 
     Args:
@@ -616,6 +628,9 @@ def ingest_data_from_url_into_postgis(
         auth: Optional tuple of (username, password) for HTTP Basic Authentication or FTP
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     try:
         logger.info(f"Ingesting data from url {url} into table {table_name}")
@@ -624,7 +639,7 @@ def ingest_data_from_url_into_postgis(
 
         # Handle FTP URLs separately
         if parsed_url.scheme == "ftp":
-            ingest_data_from_ftp_into_postgis(
+            return ingest_data_from_ftp_into_postgis(
                 url, table_name, engine, schema, auth, reject_multi_layer_gpkg
             )
         else:
@@ -657,7 +672,7 @@ def ingest_data_from_url_into_postgis(
                         for chunk in response.iter_content(chunk_size=_DOWNLOAD_CHUNK_SIZE):
                             temp_file.write(chunk)
 
-                    ingest_file_with_ogr2ogr(
+                    return ingest_file_with_ogr2ogr(
                         str(temp_file_path), table_name, engine, schema, reject_multi_layer_gpkg
                     )
 

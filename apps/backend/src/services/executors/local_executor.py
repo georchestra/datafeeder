@@ -191,19 +191,24 @@ class LocalTaskExecutor(BaseTaskExecutor):
         encrypted_credentials: str | None,
         source_layer: str | None,
         source_protocol: str | None,
-    ) -> None:
+    ) -> str | None:
+        """Ingest the source, and return the GDAL driver that read it when it is a file."""
         schema = get_staging_schema()
         match source_type:
             case "FILE":
-                ingest_data_from_file_into_postgis(source, table_name, data_engine, schema=schema)
+                return ingest_data_from_file_into_postgis(
+                    source, table_name, data_engine, schema=schema
+                )
             case "URL":
                 auth = self._decrypt_auth(encrypted_credentials)
-                ingest_data_from_url_into_postgis(
+                return ingest_data_from_url_into_postgis(
                     source, table_name, data_engine, schema=schema, auth=auth
                 )
             case "FTP":
                 auth = self._decrypt_auth(encrypted_credentials)
-                ingest_data_from_ftp_into_postgis(source, table_name, data_engine, schema, auth)
+                return ingest_data_from_ftp_into_postgis(
+                    source, table_name, data_engine, schema, auth
+                )
             case "DATABASE":
                 db_key, source_schema, source_table = self._parse_db_uri(source)
                 engine = get_source_engine(db_key)
@@ -227,6 +232,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
                 )
             case _:
                 raise ValueError(f"Unsupported source_type: {source_type}")
+        return None
 
     def _run_staging(
         self,
@@ -242,7 +248,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
     ) -> None:
         self._set_status(_STAGING_DAG_ID, run_id, TaskStatus.RUNNING)
         try:
-            self._ingest(
+            driver = self._ingest(
                 source_type,
                 source,
                 staging_table_name,
@@ -251,6 +257,8 @@ class LocalTaskExecutor(BaseTaskExecutor):
                 source_protocol,
             )
             self._set_status(_STAGING_DAG_ID, run_id, TaskStatus.SUCCESS)
+            if success_callback_url and driver:
+                success_callback_url += f"&driver={quote(driver)}"
             self._call_callback_async(success_callback_url, "success")
         except Exception as e:
             logger.exception(f"Local staging run {run_id} failed")

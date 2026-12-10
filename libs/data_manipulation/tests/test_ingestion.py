@@ -539,6 +539,20 @@ class TestIngestFileWithOgr2ogr:
             ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
         mock_run.assert_not_called()
 
+    @pytest.mark.parametrize("identified", ["JSONFG", None])
+    @patch("data_manipulation.ingestion.subprocess.run")
+    def test_returns_the_identified_driver(
+        self, mock_run: MagicMock, driver: MagicMock, engine: Engine, identified: str | None
+    ) -> None:
+        # The backend's guess from the extension (here .json) is replaced by this one.
+        driver.return_value = identified
+        mock_run.return_value = _completed()
+
+        assert (
+            ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine, schema="staging")
+            == identified
+        )
+
     @patch("data_manipulation.ingestion.subprocess.run")
     def test_builds_expected_command(
         self, mock_run: MagicMock, drop_staging_fid: MagicMock, engine: Engine

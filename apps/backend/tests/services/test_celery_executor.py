@@ -71,7 +71,10 @@ class TestCeleryTaskExecutor:
 class TestWorkerTasks:
     def test_run_staging_success_calls_callback(self) -> None:
         with (
-            patch("src.services.executors.local_executor.ingest_data_from_file_into_postgis"),
+            patch(
+                "src.services.executors.local_executor.ingest_data_from_file_into_postgis",
+                return_value="CSV",
+            ),
             patch("src.services.executors.local_executor.requests.post") as mock_post,
         ):
             run_staging(
@@ -82,7 +85,7 @@ class TestWorkerTasks:
                 success_callback_url="http://backend/success?x=1",
             )
 
-        mock_post.assert_called_once_with("http://backend/success?x=1", timeout=10)
+        mock_post.assert_called_once_with("http://backend/success?x=1&driver=CSV", timeout=10)
 
     def test_run_staging_failure_calls_callback_then_fails_the_task(self) -> None:
         with (
