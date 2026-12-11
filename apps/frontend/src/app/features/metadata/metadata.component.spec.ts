@@ -154,6 +154,30 @@ describe('MetadataComponent', () => {
       expect(secondCallConfig.pages[1].sections.length).toBe(2)
     })
 
+    const featureCatalogField = (config: any) =>
+      config.pages[1].sections
+        .flatMap((section: any) => section.fields)
+        .find((field: any) => field.model === 'featureTypeDescriptions')
+
+    it('should prefill the feature catalog with the layer name once the dataset is loaded', () => {
+      fixture.detectChanges()
+      expect(
+        featureCatalogField(mockEditorFacade.setConfiguration.mock.lastCall[0])
+          .formFieldConfig.defaultValue
+      ).toBeUndefined()
+
+      integrityLinkSignal.set({
+        id: 'intlink-1',
+        layer_qualified_name: 'org:roads'
+      })
+      fixture.detectChanges()
+
+      expect(
+        featureCatalogField(mockEditorFacade.setConfiguration.mock.lastCall[0])
+          .formFieldConfig.defaultValue
+      ).toEqual([{ name: 'org:roads', description: '', attributes: [] }])
+    })
+
     const referenceField = (config: any) =>
       config.pages[0].sections
         .flatMap((section: any) => section.fields)

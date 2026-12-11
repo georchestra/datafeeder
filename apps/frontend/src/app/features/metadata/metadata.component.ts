@@ -5,7 +5,6 @@ import {
   DestroyRef,
   effect,
   inject,
-  OnInit,
   signal,
   TemplateRef,
   untracked,
@@ -104,7 +103,7 @@ const PAGE_KEY_ACCESS_CONTACT = 'editor.record.form.page.accessAndContact'
     })
   ]
 })
-export class MetadataComponent implements OnInit {
+export class MetadataComponent {
   private recordsRepository = inject(RecordsRepositoryInterface)
   protected editor = inject(EditorFacade)
   readonly store = inject(IntegrityLinkStore)
@@ -128,6 +127,9 @@ export class MetadataComponent implements OnInit {
   processingDagRunId = signal<string | null>(null)
 
   private readonly record = toSignal(this.editor.record$)
+  private readonly layerName = computed(
+    () => this.store.integrityLink()?.layer_qualified_name
+  )
   isRecordLoaded = computed(
     () =>
       !!this.store.integrityLink()?.metadata_id &&
@@ -189,21 +191,45 @@ export class MetadataComponent implements OnInit {
       untracked(() => this.footerService.setContent(tpl ?? null))
     })
 
+    effect(() => {
+      const isEmptyDataset = this.store.isEmptyDataset()
+      const layerName = this.layerName()
+      untracked(() => this.setEditorConfiguration(isEmptyDataset, layerName))
+    })
+
     this.destroyRef.onDestroy(() => this.footerService.setContent(null))
   }
 
-  ngOnInit(): void {
+  private setEditorConfiguration(
+    isEmptyDataset: boolean,
+    layerName: string | null | undefined
+  ): void {
     // The associated resources section is left out: datafeeder manages the online resources itself
     const resourcesPage = DEFAULT_CONFIGURATION.pages[1]
     const pages = [...DEFAULT_CONFIGURATION.pages]
     pages[1] = {
       ...resourcesPage,
-      sections: resourcesPage.sections.filter((section) =>
-        RESOURCES_SECTIONS.includes(section.labelKey)
-      )
+      sections: resourcesPage.sections
+        .filter((section) => RESOURCES_SECTIONS.includes(section.labelKey))
+        .map((section) => ({
+          ...section,
+          fields: section.fields.map((field) =>
+            field.model === 'featureTypeDescriptions' && layerName
+              ? {
+                  ...field,
+                  formFieldConfig: {
+                    ...field.formFieldConfig,
+                    defaultValue: [
+                      { name: layerName, description: '', attributes: [] }
+                    ]
+                  }
+                }
+              : field
+          )
+        }))
     }
     // A dataset without data cannot be a reference dataset (it has nothing to join)
-    if (this.store.isEmptyDataset()) {
+    if (isEmptyDataset) {
       pages[0] = {
         ...pages[0],
         sections: pages[0].sections.map((section) => ({
