@@ -5,10 +5,12 @@ for performance reasons. Validators are triggered when using model_validate(),
 which is how FastAPI creates model instances from request data.
 """
 
+from uuid import uuid4
+
 import pytest
 from pydantic import ValidationError
 
-from src.models.data_import import ImportType
+from src.models.data_import import ImportType, IntegrityLinkResponse
 from src.models.integrity_link import IntegrityLink
 
 
@@ -149,3 +151,22 @@ class TestIntegrityLinkValidators:
                 }
             )
         assert "organization" in str(exc_info.value).lower()
+
+
+class TestIntegrityLinkResponse:
+    def _response(self, final_table_name: str | None) -> IntegrityLinkResponse:
+        link = IntegrityLink(
+            id=uuid4(),
+            integrity_owner="testuser",
+            integrity_organization="TestOrg",
+            source_import_type=ImportType.URL,
+            final_table_name=final_table_name,
+            is_reference_dataset=False,
+        )
+        return IntegrityLinkResponse.model_validate(link)
+
+    def test_layer_qualified_name_is_prefixed_by_workspace(self):
+        assert self._response("final_xyz").layer_qualified_name == "testorg:final_xyz"
+
+    def test_layer_qualified_name_is_none_without_final_table(self):
+        assert self._response(None).layer_qualified_name is None
