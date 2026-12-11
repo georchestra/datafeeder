@@ -192,7 +192,7 @@ export class AiGenerateButtonComponent {
               ...featureType,
               name:
                 featureType?.name ||
-                this.store.integrityLink()?.final_table_name ||
+                this.store.integrityLink()?.layer_qualified_name ||
                 '',
               attributes: attributes.map((attribute) => ({
                 name: attribute.name,
