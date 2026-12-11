@@ -406,16 +406,18 @@ class MetadataService:
             logger.warning("Could not fetch metadata XML for %s: %s", metadata_uuid, e)
             return NoopSchema(etree.Element("unknown"), self.gn_api)
 
-        return self.read_schema_from_xml(xml_bytes)
+        return self.read_schema_from_xml(xml_bytes, metadata_uuid)
 
-    def read_schema_from_xml(self, xml_bytes: bytes) -> MetadataSchema:
+    def read_schema_from_xml(
+        self, xml_bytes: bytes, metadata_uuid: str | None = None
+    ) -> MetadataSchema:
         root: _Element = etree.fromstring(xml_bytes)
         tag = str(root.tag)
         if "http://standards.iso.org/iso/19115/-3/mdb/2.0" in tag:
-            return Iso19115_3Schema(root, self.gn_api)
+            return Iso19115_3Schema(root, self.gn_api, metadata_uuid)
         if "http://www.isotc211.org/2005/gmd" in tag:
-            return Iso19139Schema(root, self.gn_api)
-        return NoopSchema(root, self.gn_api)
+            return Iso19139Schema(root, self.gn_api, metadata_uuid)
+        return NoopSchema(root, self.gn_api, metadata_uuid)
 
     def record_exists(self, metadata_uuid: str) -> bool:
         """Whether a metadata record exists in GeoNetwork.

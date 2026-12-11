@@ -260,7 +260,7 @@ def update_metadata_gn(
 
     try:
         metadata_service.read_schema_from_xml(
-            body.serialized_xml.encode("utf-8")
+            body.serialized_xml.encode("utf-8"), integrity_link.metadata_id
         ).force_updated().update_online_resources_when_title_changed(body.title).upload_to_gn()
     except Exception as e:
         logger.error(
