@@ -175,3 +175,9 @@ WORKDIR /app/apps/backend
 EXPOSE 8000
 
 CMD ["sh", "-c", "/app/.venv/bin/alembic upgrade head && exec /app/.venv/bin/uvicorn src.main:app --host 0.0.0.0 --port 8000"]
+
+FROM local-executor AS celery-executor
+
+ENV TASK_EXECUTOR=CELERY
+
+CMD ["/app/.venv/bin/celery", "-A", "src.services.executors.celery_app", "worker", "--loglevel=INFO"]

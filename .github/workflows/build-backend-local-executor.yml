@@ -1,7 +1,8 @@
 name: build-backend-local-executor.yml
 
-# Backend image with GDAL embedded and TASK_EXECUTOR=LOCAL: staging/processing run
-# in the backend process, no Airflow deployment needed.
+# Backend images with GDAL embedded, no Airflow deployment needed:
+# -local-executor (TASK_EXECUTOR=LOCAL) runs staging/processing in the backend process,
+# -celery-executor (TASK_EXECUTOR=CELERY) runs the Celery worker.
 on:
   workflow_dispatch:
   pull_request:
@@ -23,7 +24,7 @@ on:
 jobs:
   build-backend-local-executor:
     runs-on: ubuntu-latest
-    name: Build & push backend (local executor)
+    name: Build & push backend (local and celery executors)
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -35,9 +36,11 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build backend (local executor)
+      - name: Build backend (local and celery executors)
         run: |
-          docker build -f ./apps/backend/Dockerfile -t georchestra/datafeeder-python-backend:latest-local-executor --target local-executor .
+          for executor in local celery; do
+            docker build -f ./apps/backend/Dockerfile -t georchestra/datafeeder-python-backend:latest-$executor-executor --target $executor-executor .
+          done
 
       - name: Check ogr2ogr is available
         run: |
@@ -51,12 +54,16 @@ jobs:
           username: '${{ secrets.DOCKER_HUB_USERNAME }}'
           password: '${{ secrets.DOCKER_HUB_PASSWORD }}'
 
-      - name: Push backend (local executor)
+      - name: Push backend (local and celery executors)
         if: github.event_name != 'pull_request' && github.repository == 'georchestra/datafeeder'
-        run: docker push georchestra/datafeeder-python-backend:latest-local-executor
+        run: |
+          docker push georchestra/datafeeder-python-backend:latest-local-executor
+          docker push georchestra/datafeeder-python-backend:latest-celery-executor
 
       - name: Push release
         if: github.event_name != 'pull_request' && github.repository == 'georchestra/datafeeder' && (endsWith(github.ref, '.x') || github.ref_type == 'tag')
         run: |
-          docker tag georchestra/datafeeder-python-backend:latest-local-executor georchestra/datafeeder-python-backend:${{ steps.version.outputs.VERSION }}-local-executor
-          docker push georchestra/datafeeder-python-backend:${{ steps.version.outputs.VERSION }}-local-executor
+          for executor in local celery; do
+            docker tag georchestra/datafeeder-python-backend:latest-$executor-executor georchestra/datafeeder-python-backend:${{ steps.version.outputs.VERSION }}-$executor-executor
+            docker push georchestra/datafeeder-python-backend:${{ steps.version.outputs.VERSION }}-$executor-executor
+          done
