@@ -11,6 +11,14 @@ import { of } from 'rxjs'
 import { EditorFacade } from 'geonetwork-ui'
 import { Api } from '../core/api/api'
 import { MetadataSaveService } from '../core/layout/metadata-save.service'
+import { SettingsService } from '../core/settings/settings.service'
+
+function mockSettings(enabledFeatures: string[] = ['scheduling', 'events']) {
+  return {
+    getSetting: () => undefined,
+    isFeatureEnabled: (feature: string) => enabledFeatures.includes(feature)
+  }
+}
 
 /**
  * Creates a lightweight store mock using Angular signals/computed.
@@ -74,7 +82,8 @@ function createStore(
 describe('IntlinkLayoutComponent', () => {
   const setupComponent = async (
     accessLevel: string | null = null,
-    importType: string = 'url'
+    importType: string = 'url',
+    enabledFeatures?: string[]
   ) => {
     const store = createStore(accessLevel, importType)
 
@@ -111,7 +120,8 @@ describe('IntlinkLayoutComponent', () => {
         { provide: IntegrityLinkStore, useValue: store },
         { provide: EditorFacade, useValue: mockEditor },
         { provide: Api, useValue: mockApi },
-        { provide: MatDialog, useValue: {} }
+        { provide: MatDialog, useValue: {} },
+        { provide: SettingsService, useValue: mockSettings(enabledFeatures) }
       ]
     })
       .overrideComponent(IntlinkLayoutComponent, {
@@ -307,7 +317,8 @@ describe('IntlinkLayoutComponent', () => {
           { provide: IntegrityLinkStore, useValue: store },
           { provide: EditorFacade, useValue: mockEditor },
           { provide: Api, useValue: mockApi },
-          { provide: MatDialog, useValue: {} }
+          { provide: MatDialog, useValue: {} },
+          { provide: SettingsService, useValue: mockSettings() }
         ]
       })
         .overrideComponent(IntlinkLayoutComponent, {
@@ -381,6 +392,25 @@ describe('IntlinkLayoutComponent', () => {
         (s) => s.textContent!.trim() === 'Recurrence'
       )
       expect(recurrenceSpan?.title).toBe('Unavailable for empty')
+    })
+  })
+
+  describe('enabled features', () => {
+    const navTexts = (fixture: { nativeElement: HTMLElement }) =>
+      Array.from(fixture.nativeElement.querySelectorAll('nav a, nav span')).map(
+        (e) => e.textContent!.trim()
+      )
+
+    it('should hide recurrence and events without scheduling and events', async () => {
+      const { fixture } = await setupComponent('OWNER', 'url', [])
+      expect(navTexts(fixture)).not.toContain('Recurrence')
+      expect(navTexts(fixture)).not.toContain('Events')
+    })
+
+    it('should show recurrence but hide events with scheduling only', async () => {
+      const { fixture } = await setupComponent('OWNER', 'url', ['scheduling'])
+      expect(navTexts(fixture)).toContain('Recurrence')
+      expect(navTexts(fixture)).not.toContain('Events')
     })
   })
 

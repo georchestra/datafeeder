@@ -27,12 +27,6 @@ def login(page: Page, username: str = "testadmin", password: str = "testadmin"):
     password_input.press("Enter")
 
 
-def validate_dataset(page: Page, timeout: int) -> str:
-    """Click "Validate the dataset" and return the published layer's ``workspace:layer``."""
-    _, data_id = validate_dataset_ids(page, timeout)
-    return data_id
-
-
 def validate_dataset_ids(page: Page, timeout: int) -> tuple[str, str]:
     """Click "Validate the dataset" and return ``(integrity_link_id, data_id)``."""
     with page.expect_response(
@@ -89,12 +83,35 @@ def get_features_geojson(page: Page, data_id: str, srs_name: str | None = None) 
     return features.json()
 
 
+def assert_dashboard_status_ok(page: Page, integrity_link_id: str) -> None:
+    """Check the dataset's row of the dashboard shows neither the error nor the draft status."""
+    integrity_link = page.request.get(
+        f"/datafeeder-backend/ingestion/integrity-link/{integrity_link_id}"
+    )
+    expect(integrity_link).to_be_ok()
+    title = integrity_link.json()["integrity_title"]
+    page.goto("/dataset/")
+    # Wait for the searched list: while it loads, no row shows, so no error icon either
+    with page.expect_response(
+        lambda r: "/ingestion/integrity-links/?" in r.url and "search=" in r.url
+    ):
+        page.get_by_placeholder("Search...").fill(title)
+    row = page.locator('[data-test="integrity-link-row"]').filter(
+        has=page.get_by_text(title, exact=True)
+    )
+    expect(row).to_have_count(1)
+    # Not get_by_role: ng-icon sets aria-hidden="true" on the icon
+    expect(row.get_by_title("Error", exact=True)).to_have_count(0)
+    expect(row.get_by_text("Ingestion to configure")).to_have_count(0)
+
+
 def validate_and_assert_feature_count(
     page: Page, expected_number_of_features: int | None, timeout: int
 ) -> str:
-    data_id = validate_dataset(page, timeout)
+    integrity_link_id, data_id = validate_dataset_ids(page, timeout)
     if expected_number_of_features is not None:
         number_matched = get_feature_count(page, data_id)
         print(f"hits: {number_matched} expected: {expected_number_of_features} for {data_id}")
         assert number_matched == expected_number_of_features
+    assert_dashboard_status_ok(page, integrity_link_id)
     return data_id

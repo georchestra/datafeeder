@@ -14,7 +14,7 @@ e2e-tests/            # End-to-end tests: Playwright (Python) + pytest, against 
 
 ## Commands
 
-- `make up` / `make up-no-airflow`, `make down`: start/stop the stack
+- `make up` / `make up-no-airflow` / `make up-celery`, `make down`: start/stop the stack
 - `make test-backend`, `make test-libs`: Python tests
 - `make fix-and-check-all-python`: lint and format Python
 - In `apps/frontend/`: `npm run test:ut`, `npm run lint`, `npm run format`

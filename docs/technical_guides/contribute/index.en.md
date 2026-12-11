@@ -19,7 +19,8 @@ cd apps/frontend && npm install && npm start
 
 `make help` lists every available target. `make up` starts the Airflow stack too; use `make up-no-airflow`
 together with `TASK_EXECUTOR=LOCAL` to skip Airflow entirely during dev, see
-[Developing without Airflow](local_executor.md).
+[Developing without Airflow](local_executor.md), or `make up-celery` with `TASK_EXECUTOR=CELERY` to keep
+recurrence, see [the Celery executor](celery_executor.md).
 
 ## Running the tests
 

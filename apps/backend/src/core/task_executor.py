@@ -16,7 +16,7 @@ class TaskExecutorType(str, Enum):
 
     AIRFLOW = "AIRFLOW"
     LOCAL = "LOCAL"
-    # CELERY = "CELERY"
+    CELERY = "CELERY"
 
 
 class TaskStatus(str, Enum):
