@@ -1474,10 +1474,10 @@ class TestSyncDataSharingAfterUpsert:
         assert exc_info.value.status_code == 500
         assert exc_info.value.detail == "i18nerror.sync.geoserver"
 
-    def test_gs_sync_raises_500_when_role_not_found(
+    def test_gs_sync_raises_422_when_role_not_found(
         self, mock_session: MagicMock, integrity_link_id: str
     ) -> None:
-        """Unresolvable role UUID causes HTTPException(500, i18nerror.sync.geoserver)."""
+        """Unresolvable role UUID rolls back and causes HTTPException(422)."""
         mock_session.get.return_value = IntegrityLink(
             id=UUID(integrity_link_id),
             integrity_owner="testuser",
@@ -1524,8 +1524,9 @@ class TestSyncDataSharingAfterUpsert:
                 console_service=mock_console,
             )
 
-        assert exc_info.value.status_code == 500
-        assert exc_info.value.detail == "i18nerror.sync.geoserver"
+        assert exc_info.value.status_code == 422
+        mock_session.rollback.assert_called_once()
+        mock_session.commit.assert_not_called()
 
 
 class TestTogglePublishGnIntegrityLink:
