@@ -163,7 +163,7 @@ describe('MetadataComponent', () => {
       fixture.detectChanges()
       expect(
         featureCatalogField(mockEditorFacade.setConfiguration.mock.lastCall[0])
-          .formFieldConfig.defaultValue
+          .newElementTemplate
       ).toBeUndefined()
 
       integrityLinkSignal.set({
@@ -174,8 +174,8 @@ describe('MetadataComponent', () => {
 
       expect(
         featureCatalogField(mockEditorFacade.setConfiguration.mock.lastCall[0])
-          .formFieldConfig.defaultValue
-      ).toEqual([{ name: 'org:roads', description: '', attributes: [] }])
+          .newElementTemplate
+      ).toEqual({ name: 'org:roads' })
     })
 
     const referenceField = (config: any) =>

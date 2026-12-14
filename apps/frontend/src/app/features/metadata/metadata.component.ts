@@ -215,15 +215,7 @@ export class MetadataComponent {
           ...section,
           fields: section.fields.map((field) =>
             field.model === 'featureTypeDescriptions' && layerName
-              ? {
-                  ...field,
-                  formFieldConfig: {
-                    ...field.formFieldConfig,
-                    defaultValue: [
-                      { name: layerName, description: '', attributes: [] }
-                    ]
-                  }
-                }
+              ? { ...field, newElementTemplate: { name: layerName } }
               : field
           )
         }))
