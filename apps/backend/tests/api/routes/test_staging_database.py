@@ -18,7 +18,7 @@ from src.api.routes.ingestion.staging import (
     get_staging_metadata,
 )
 from src.core.config import CopySourceDatabase
-from src.models.data_import import ImportType
+from src.models.data_import import FileType, ImportType
 from src.services.georchestra import GeorchestraContext
 
 
@@ -483,6 +483,35 @@ class TestGetStagingMetadataTitleFallback:
         )
 
         assert result.title == ".hidden"
+
+
+class TestStagedFileType:
+    @pytest.mark.parametrize(
+        ("driver", "guessed", "expected"),
+        [
+            # A GeoJSON named .json: the content wins over the extension.
+            ("GeoJSON", FileType.JSON, FileType.GEOJSON),
+            ("CSV", FileType.CSV, FileType.CSV),
+            (None, FileType.JSON, FileType.JSON),
+        ],
+    )
+    @patch("src.api.routes.ingestion.staging.delete_temp_file")
+    def test_success_callback_saves_the_file_type_found_by_ingestion(
+        self,
+        mock_delete: MagicMock,
+        driver: str | None,
+        guessed: FileType,
+        expected: FileType,
+    ) -> None:
+        mock_link = MagicMock()
+        mock_link.source_file_type = guessed
+        mock_link.created_at = datetime.now(timezone.utc)
+        mock_session = MagicMock()
+        mock_session.get.return_value = mock_link
+
+        dag_success_callback(session=mock_session, integrity_link_id=str(uuid4()), driver=driver)
+
+        assert mock_link.source_file_type == expected
 
 
 class TestEditStagingDatabase:

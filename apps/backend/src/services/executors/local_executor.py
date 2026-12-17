@@ -62,7 +62,7 @@ _PROCESS_DAG_ID = "process_dag"
 # executor`). Empty disables the wrapper: ogr2ogr must then already be on PATH.
 _GDAL_DOCKER_EXEC_TARGET = os.getenv("DATAFEEDER_GDAL_DOCKER_EXEC_TARGET", "")
 _OGR2OGR_WRAPPER_DIR = os.path.join(tempfile.gettempdir(), "datafeeder-gdal-wrapper")
-_WRAPPED_GDAL_BINARIES = ("ogr2ogr", "ogrinfo")
+_WRAPPED_GDAL_BINARIES = ("ogr2ogr", "ogrinfo", "gdalmanage")
 
 
 @dataclass
@@ -80,7 +80,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
         self._pool: Executor = ThreadPoolExecutor(thread_name_prefix="local-task-callback")
 
     def _install_ogr2ogr_docker_wrapper(self) -> None:
-        """Make the `ogr2ogr`/`ogrinfo` calls in data_manipulation.ingestion reach the
+        """Make the GDAL calls (`_WRAPPED_GDAL_BINARIES`) in data_manipulation.ingestion reach the
         `datafeeder-gdal` sidecar container via `docker exec` instead of a local binary.
 
         Written under the system temp dir (not /usr/local/bin) so it works without root/
@@ -191,19 +191,24 @@ class LocalTaskExecutor(BaseTaskExecutor):
         encrypted_credentials: str | None,
         source_layer: str | None,
         source_protocol: str | None,
-    ) -> None:
+    ) -> str | None:
+        """Ingest the source, and return the GDAL driver that read it when it is a file."""
         schema = get_staging_schema()
         match source_type:
             case "FILE":
-                ingest_data_from_file_into_postgis(source, table_name, data_engine, schema=schema)
+                return ingest_data_from_file_into_postgis(
+                    source, table_name, data_engine, schema=schema
+                )
             case "URL":
                 auth = self._decrypt_auth(encrypted_credentials)
-                ingest_data_from_url_into_postgis(
+                return ingest_data_from_url_into_postgis(
                     source, table_name, data_engine, schema=schema, auth=auth
                 )
             case "FTP":
                 auth = self._decrypt_auth(encrypted_credentials)
-                ingest_data_from_ftp_into_postgis(source, table_name, data_engine, schema, auth)
+                return ingest_data_from_ftp_into_postgis(
+                    source, table_name, data_engine, schema, auth
+                )
             case "DATABASE":
                 db_key, source_schema, source_table = self._parse_db_uri(source)
                 engine = get_source_engine(db_key)
@@ -227,6 +232,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
                 )
             case _:
                 raise ValueError(f"Unsupported source_type: {source_type}")
+        return None
 
     def _run_staging(
         self,
@@ -242,7 +248,7 @@ class LocalTaskExecutor(BaseTaskExecutor):
     ) -> None:
         self._set_status(_STAGING_DAG_ID, run_id, TaskStatus.RUNNING)
         try:
-            self._ingest(
+            driver = self._ingest(
                 source_type,
                 source,
                 staging_table_name,
@@ -251,6 +257,8 @@ class LocalTaskExecutor(BaseTaskExecutor):
                 source_protocol,
             )
             self._set_status(_STAGING_DAG_ID, run_id, TaskStatus.SUCCESS)
+            if success_callback_url and driver:
+                success_callback_url += f"&driver={quote(driver)}"
             self._call_callback_async(success_callback_url, "success")
         except Exception as e:
             logger.exception(f"Local staging run {run_id} failed")

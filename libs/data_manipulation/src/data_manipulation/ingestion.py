@@ -44,6 +44,8 @@ _WESTERN_LATIN_FALLBACK = frozenset(
 _SHAPEFILE_SIDECAR_SUFFIXES = frozenset(
     {".shx", ".dbf", ".prj", ".cpg", ".sbn", ".sbx", ".qix", ".fbn", ".fbx", ".ain", ".aih"}
 )
+# GDAL drivers of the GeoJSON family.
+GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
 
 
 def _build_pg_connection_string(engine: Engine) -> str:
@@ -125,7 +127,7 @@ def ingest_data_from_file_into_postgis(
     engine: Engine,
     schema: str = DEFAULT_SCHEMA,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from a file into a PostGIS table.
 
     Args:
@@ -135,13 +137,16 @@ def ingest_data_from_file_into_postgis(
         schema: Target schema (default: public)
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     logger.info(f"Ingesting data from file {file_path} into table {table_name}")
 
     try:
         # Read data with encoding handling, use the url function,
         # the path to the file is always an url, even for local files
-        ingest_data_from_url_into_postgis(
+        return ingest_data_from_url_into_postgis(
             file_path, table_name, engine, schema, reject_multi_layer_gpkg=reject_multi_layer_gpkg
         )
     except Exception as e:
@@ -156,7 +161,7 @@ def ingest_data_from_ftp_into_postgis(
     schema: str = DEFAULT_SCHEMA,
     auth: tuple[str, str] | None = None,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from an FTP URL into a PostGIS table.
 
     Args:
@@ -167,6 +172,9 @@ def ingest_data_from_ftp_into_postgis(
         auth: Optional tuple of (username, password) for FTP authentication
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     logger.info(f"Ingesting data from FTP {url} into table {table_name}")
 
@@ -200,7 +208,7 @@ def ingest_data_from_ftp_into_postgis(
             # Download FTP file using urlretrieve
             urlretrieve(ftp_url_with_auth, temp_file_path)
 
-            ingest_file_with_ogr2ogr(
+            return ingest_file_with_ogr2ogr(
                 str(temp_file_path), table_name, engine, schema, reject_multi_layer_gpkg
             )
 
@@ -419,6 +427,24 @@ def _resolve_zip_source(file_path: str) -> str:
     return source
 
 
+def _run_gdal_tool(command: list[str], *, failure: str) -> str:
+    """Run a GDAL command-line tool and return its standard output.
+
+    Raises with *failure* and the tool's stderr when it fails, or when it is not installed.
+    """
+    binary = command[0]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    except FileNotFoundError as exc:
+        logger.error("%s binary not found: %s", binary, failure)
+        raise Exception(f"{binary} (GDAL) is not installed or not on PATH") from exc
+    if result.returncode != 0:
+        stderr = result.stderr.strip()
+        logger.error("%s failed. %s: %s", binary, failure, stderr)
+        raise Exception(f"{failure}: {stderr}")
+    return result.stdout
+
+
 def _list_layers(source: str) -> dict[str, bool]:
     """Map each layer GDAL finds in *source* to whether it has a geometry.
 
@@ -428,19 +454,11 @@ def _list_layers(source: str) -> dict[str, bool]:
     # Counts and extents can require a full scan of the source: skip them, only
     # the layer names are needed.
     command = ["ogrinfo", "-json", "-ro", "-so", "-nocount", "-noextent", "-nomd", source]
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
-    except FileNotFoundError as exc:
-        logger.error("ogrinfo binary not found while listing layers of %s", source)
-        raise Exception("ogrinfo (GDAL) is not installed or not on PATH") from exc
-    if result.returncode != 0:
-        stderr = result.stderr.strip()
-        logger.error("ogrinfo failed on %s: %s", source, stderr)
-        raise Exception(f"Could not read the layers of {Path(source).name}: {stderr}")
+    stdout = _run_gdal_tool(command, failure=f"Could not read the layers of {Path(source).name}")
     try:
         return {
             layer["name"]: bool(layer.get("geometryFields"))
-            for layer in json.loads(result.stdout)["layers"]
+            for layer in json.loads(stdout)["layers"]
         }
     except (ValueError, KeyError, TypeError) as exc:
         logger.error("Could not parse ogrinfo output for %s: %s", source, exc)
@@ -484,13 +502,35 @@ def _select_layer(source: str) -> str:
     return candidates[0]
 
 
+def _identify_driver(file_path: str) -> str | None:
+    """Name of the GDAL driver that reads *file_path*, judged from its header alone;
+    None when no driver recognizes it.
+
+    ``gdalmanage identify`` runs each driver's quick check on the first bytes, so it
+    costs the same on a multi-GB file, unlike opening it with ogrinfo.
+    """
+    output = _run_gdal_tool(
+        ["gdalmanage", "identify", file_path],
+        failure=f"Could not identify the format of {Path(file_path).name}",
+    ).strip()
+    # "<path>: <driver>" for a recognized file, nothing otherwise.
+    return output.rsplit(": ", 1)[-1] if output else None
+
+
+def _looks_like_json(file_path: str) -> bool:
+    """Whether the local file *file_path* starts like a JSON array or object."""
+    with open(file_path, "rb") as f:
+        head = f.read(64).removeprefix(codecs.BOM_UTF8).lstrip()
+    return head[:1] in (b"[", b"{")
+
+
 def ingest_file_with_ogr2ogr(
     file_path: str,
     table_name: str,
     engine: Engine,
     schema: str = DEFAULT_SCHEMA,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest a geospatial file into a PostGIS table using ogr2ogr.
 
     ZIP archives are addressed through GDAL's ``/vsizip/`` virtual filesystem
@@ -504,6 +544,9 @@ def ingest_file_with_ogr2ogr(
         reject_multi_layer_gpkg: Import only the layer of a GeoPackage, and raise when it
             holds several, instead of letting ogr2ogr keep only the last one (see
             :func:`_select_layer`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     validate_table_name(table_name, max_length=POSTGIS_TABLE_NAME_MAX_LENGTH)
     validate_schema_name(schema)
@@ -511,7 +554,16 @@ def ingest_file_with_ogr2ogr(
     # Detect before rewriting the path: the helpers read the archive itself.
     shape_encoding = _detect_shapefile_encoding(file_path)
     check_layers = reject_multi_layer_gpkg and _is_geopackage(file_path)
-    file_path = _resolve_zip_source(file_path)
+    source = _resolve_zip_source(file_path)
+    # On the resolved path, so the file inside an archive is the one identified.
+    driver = _identify_driver(source)
+    # A member of an archive can't be opened by path: left to ogr2ogr's own error.
+    if driver is None and source == file_path and _looks_like_json(file_path):
+        raise Exception(
+            f"{Path(file_path).name} is JSON but not GeoJSON: plain JSON sources are not "
+            "supported yet"
+        )
+    file_path = source
     # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
     source_layer = _select_layer(file_path) if check_layers else None
 
@@ -555,6 +607,7 @@ def ingest_file_with_ogr2ogr(
     # --------
     _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
     _drop_staging_fid(engine, schema, table_name)
+    return driver
 
 
 def ingest_data_from_url_into_postgis(
@@ -564,7 +617,7 @@ def ingest_data_from_url_into_postgis(
     schema: str = DEFAULT_SCHEMA,
     auth: tuple[str, str] | None = None,
     reject_multi_layer_gpkg: bool = True,
-) -> None:
+) -> str | None:
     """Ingest data from a URL into a PostGIS table.
 
     Args:
@@ -575,6 +628,9 @@ def ingest_data_from_url_into_postgis(
         auth: Optional tuple of (username, password) for HTTP Basic Authentication or FTP
         reject_multi_layer_gpkg: Raise when a GeoPackage source holds several layers (see
             :func:`ingest_file_with_ogr2ogr`)
+
+    Returns:
+        Name of the GDAL driver that read the file, None when none was identified
     """
     try:
         logger.info(f"Ingesting data from url {url} into table {table_name}")
@@ -583,7 +639,7 @@ def ingest_data_from_url_into_postgis(
 
         # Handle FTP URLs separately
         if parsed_url.scheme == "ftp":
-            ingest_data_from_ftp_into_postgis(
+            return ingest_data_from_ftp_into_postgis(
                 url, table_name, engine, schema, auth, reject_multi_layer_gpkg
             )
         else:
@@ -616,7 +672,7 @@ def ingest_data_from_url_into_postgis(
                         for chunk in response.iter_content(chunk_size=_DOWNLOAD_CHUNK_SIZE):
                             temp_file.write(chunk)
 
-                    ingest_file_with_ogr2ogr(
+                    return ingest_file_with_ogr2ogr(
                         str(temp_file_path), table_name, engine, schema, reject_multi_layer_gpkg
                     )
 

@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from airflow.exceptions import AirflowException
 from airflow.sdk import Variable, task, task_group
+from callback import SOURCE_DRIVER_XCOM_KEY
 from data_manipulation.encryption import decrypt_credentials
 from data_manipulation.ingestion import (
     ingest_data_from_database_into_postgis,
@@ -42,6 +43,11 @@ def _resolve_staging_table_name(context: dict[str, Any], params: dict[str, Any])
         raise AirflowException("staging_table_name is not provided")
 
     return target_table_name
+
+
+def _push_driver(context: dict[str, Any], driver: str | None) -> None:
+    """Hand the GDAL driver that read the source file to the DAG's success callback."""
+    context["ti"].xcom_push(key=SOURCE_DRIVER_XCOM_KEY, value=driver)
 
 
 def _resolve_auth_credentials(
@@ -122,13 +128,14 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
             target_table_name = _resolve_staging_table_name(context, params)
             engine = get_data_sql_engine()
             try:
-                ingest_data_from_file_into_postgis(
+                driver = ingest_data_from_file_into_postgis(
                     params.get("source", ""),
                     target_table_name,
                     engine,
                     schema=get_staging_schema(),
                     reject_multi_layer_gpkg=_REJECT_MULTI_LAYER_GPKG,
                 )
+                _push_driver(context, driver)
             except Exception as e:
                 raise AirflowException(f"Failed to ingest data from file: {e}")
 
@@ -139,7 +146,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
             auth = _resolve_auth_credentials(params)
             engine = get_data_sql_engine()
             try:
-                ingest_data_from_url_into_postgis(
+                driver = ingest_data_from_url_into_postgis(
                     params.get("source", ""),
                     target_table_name,
                     engine,
@@ -147,6 +154,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
                     auth=auth,
                     reject_multi_layer_gpkg=_REJECT_MULTI_LAYER_GPKG,
                 )
+                _push_driver(context, driver)
             except Exception as e:
                 raise AirflowException(f"Failed to ingest data from URL: {e}")
 
@@ -158,7 +166,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
             try:
                 engine = get_data_sql_engine()
                 schema = get_staging_schema()
-                ingest_data_from_ftp_into_postgis(
+                driver = ingest_data_from_ftp_into_postgis(
                     params.get("source", ""),
                     target_table_name,
                     engine,
@@ -166,6 +174,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
                     auth,
                     reject_multi_layer_gpkg=_REJECT_MULTI_LAYER_GPKG,
                 )
+                _push_driver(context, driver)
             except Exception as e:
                 raise AirflowException(f"Failed to ingest data from FTP: {e}")
 

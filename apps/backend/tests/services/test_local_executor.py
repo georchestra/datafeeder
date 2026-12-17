@@ -25,7 +25,8 @@ class TestLocalTaskExecutorStaging:
 
         with (
             patch(
-                "src.services.executors.local_executor.ingest_data_from_file_into_postgis"
+                "src.services.executors.local_executor.ingest_data_from_file_into_postgis",
+                return_value="CSV",
             ) as mock_ingest,
             patch("src.services.executors.local_executor.requests.post") as mock_post,
         ):
@@ -34,7 +35,7 @@ class TestLocalTaskExecutorStaging:
                 staging_table_name="stg_table",
                 source="/tmp/data.csv",
                 source_type="FILE",
-                success_callback_url="https://ok.example.com",
+                success_callback_url="https://ok.example.com?id=1",
                 failure_callback_url="https://ko.example.com",
             )
 
@@ -47,7 +48,8 @@ class TestLocalTaskExecutorStaging:
             assert args[1] == "stg_table"
             assert kwargs["schema"] == "staging"
 
-            mock_post.assert_called_once_with("https://ok.example.com", timeout=10)
+            # The driver that read the file goes with the callback
+            mock_post.assert_called_once_with("https://ok.example.com?id=1&driver=CSV", timeout=10)
 
             status = executor.get_task_status("staging_dag", "run-1")
             assert status.status == TaskStatus.SUCCESS
