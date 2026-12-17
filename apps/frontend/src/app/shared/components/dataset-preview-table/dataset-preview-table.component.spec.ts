@@ -335,6 +335,58 @@ describe('DatasetPreviewTableComponent', () => {
       )
     })
 
+    it('hides the source geom while a joined geom takes precedence', () => {
+      const fixture = create([{ original_name: 'population' }])
+      fixture.componentRef.setInput('metadata', {
+        ...metadata,
+        columns: [...metadata.columns, { original_name: 'geom' }]
+      })
+      fixture.detectChanges()
+      expect(fixture.componentInstance.displayedColumns()).toEqual([
+        'insee',
+        'nom',
+        'geom',
+        'join:population'
+      ])
+
+      fixture.componentRef.setInput('joinColumns', [
+        { original_name: 'population' },
+        { original_name: 'geom' }
+      ])
+      fixture.detectChanges()
+      expect(fixture.componentInstance.displayedColumns()).toEqual([
+        'insee',
+        'nom',
+        'join:population',
+        'join:geom'
+      ])
+
+      fixture.componentRef.setInput('joinColumns', [
+        { original_name: 'population' }
+      ])
+      fixture.detectChanges()
+      expect(fixture.componentInstance.displayedColumns()).toEqual([
+        'insee',
+        'nom',
+        'geom',
+        'join:population'
+      ])
+    })
+
+    it('keeps the source geom name read-only', () => {
+      const fixture = create([])
+      fixture.componentRef.setInput('metadata', {
+        ...metadata,
+        columns: [{ original_name: 'geom' }, { original_name: 'nom' }]
+      })
+      fixture.detectChanges()
+      const inputs = (
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLInputElement>('[data-name-input]')
+      expect(inputs[0].readOnly).toBe(true)
+      expect(inputs[1].readOnly).toBe(false)
+    })
+
     it('lets a joined column take the name of an excluded source column', () => {
       const fixture = create([{ original_name: 'population' }])
       fixture.componentRef.setInput('metadata', {

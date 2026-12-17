@@ -1044,9 +1044,7 @@ def edit_staging_metadata(
                     detail=f"Joined column '{joined.original_name}' has an empty name. "
                     "Column names cannot be empty.",
                 )
-        projection = config.force_projection
-        build_point = bool(projection and projection.x_column and projection.y_column)
-        clashes = joined_column_clashes(config.columns, config.join, build_point)
+        clashes = joined_column_clashes(config.columns, config.join)
         if clashes:
             raise HTTPException(
                 status_code=422,
@@ -1167,7 +1165,7 @@ def get_staging_preview(
     # infrastructure level (authentication / authorisation) rather than relying
     # on the exclusion flag alone.
 
-    # A joined geom replaces the excluded staging geom: it is the one to map.
+    # A joined geom takes precedence over the staging geom: it is the one to map.
     joined_geom = joins_geom(config)
     # Excluded staging columns replaced by a joined one stay excluded even with
     # include_excluded: they would clash with it.

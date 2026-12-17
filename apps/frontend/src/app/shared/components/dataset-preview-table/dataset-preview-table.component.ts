@@ -98,16 +98,26 @@ export class DatasetPreviewTableComponent {
 
   errorTitle = computed(() => this.translate.instant('import.dataSource.error'))
 
+  // A joined geom takes precedence over the source one, which is hidden until
+  // the joined geom is removed.
+  sourceColumns = computed(() => {
+    const columns = this.metadata()?.columns ?? []
+    const joinsGeom = this.joinColumns().some(
+      (col) => col.original_name === 'geom'
+    )
+    return joinsGeom
+      ? columns.filter((col) => col.original_name !== 'geom')
+      : columns
+  })
+
   allDisplayNames = computed(() => [
-    ...(this.metadata()?.columns ?? []).map(
-      (col) => col.new_name ?? col.original_name
-    ),
+    ...this.sourceColumns().map((col) => col.new_name ?? col.original_name),
     ...this.joinColumns().map(outputName)
   ])
 
   // Excluded source columns free their name for a joined column.
   joinHeaderNames = computed(() => [
-    ...(this.metadata()?.columns ?? [])
+    ...this.sourceColumns()
       .filter((col) => !col.excluded)
       .map(outputName),
     ...this.joinColumns().map(outputName)
@@ -118,9 +128,8 @@ export class DatasetPreviewTableComponent {
   // renames a column mid-session. The display label is rendered separately inside
   // the column header component using the effective name (new_name ?? original_name).
   displayedColumns = computed(() => {
-    const meta = this.metadata()
     return [
-      ...(meta?.columns ?? []).map((col) => col.original_name),
+      ...this.sourceColumns().map((col) => col.original_name),
       ...this.joinColumns().map((col) => joinColumnId(col.original_name))
     ]
   })

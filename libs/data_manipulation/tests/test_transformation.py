@@ -332,17 +332,60 @@ class TestJoin:
                 _staging_table(), _join(columns=["ogc_fid"]), _communes_table()
             )
 
-    def test_joined_geom_clashes_with_kept_staging_geom(self) -> None:
-        with pytest.raises(ValueError, match="clash"):
-            build_transformation_select(
-                _staging_table(), _join(columns=["geom"]), _communes_table()
-            )
+    def test_joined_geom_takes_precedence_over_kept_staging_geom(self) -> None:
+        tq = build_transformation_select(
+            _staging_table(), _join(columns=["geom"]), _communes_table()
+        )
+        assert tq.geom_column == "geom"
+        assert "geom" not in tq.property_columns
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert '"communes"."geom"' in sql
+        assert '"places"."geom"' not in sql
 
-    def test_joined_geom_clashes_with_built_point(self) -> None:
+    def test_staging_geom_is_kept_without_joined_geom(self) -> None:
+        tq = build_transformation_select(_staging_table(), _join(), _communes_table())
+        assert tq.geom_column == "geom"
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert '"places"."geom"' in sql
+        assert '"communes"."geom"' not in sql
+
+    def test_joined_geom_takes_precedence_over_built_point(self) -> None:
         config = _join(columns=["geom"])
         config.force_projection = ForceProjection(type="EPSG:4326", x_column="lon", y_column="lat")
-        with pytest.raises(ValueError, match="clash"):
-            build_transformation_select(_staging_table(), config, _communes_table())
+        tq = build_transformation_select(_staging_table(), config, _communes_table())
+        assert tq.geom_column == "geom"
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert '"communes"."geom" AS geom' in sql
+        assert "ST_SetSRID" not in sql
+        assert "ST_MakePoint" not in sql
+        assert '"places"."geom"' not in sql
+
+    def test_joined_geom_ignores_an_invalid_xy_projection(self) -> None:
+        config = _join(columns=["geom"])
+        config.force_projection = ForceProjection(
+            type="EPSG:999999", x_column="lon", y_column="lat"
+        )
+        tq = build_transformation_select(_staging_table(), config, _communes_table())
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert "999999" not in sql
+        assert "ST_SetSRID" not in sql
+
+    def test_point_is_built_from_xy_without_joined_geom(self) -> None:
+        config = _join(columns=["dept"])
+        config.force_projection = ForceProjection(type="EPSG:4326", x_column="lon", y_column="lat")
+        tq = build_transformation_select(_staging_table(), config, _communes_table())
+        assert tq.geom_column == "geom"
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert "ST_MakePoint" in sql
+        assert '"communes"."geom"' not in sql
+
+    def test_point_is_built_from_xy_without_join(self) -> None:
+        config = IntegrityTransformation(
+            force_projection=ForceProjection(type="EPSG:4326", x_column="lon", y_column="lat")
+        )
+        tq = build_transformation_select(_staging_table(), config)
+        assert tq.geom_column == "geom"
+        assert "ST_MakePoint" in str(tq.select.compile(dialect=postgresql.dialect()))
 
     def test_joined_geom_replaces_excluded_staging_geom(self) -> None:
         staging = _staging_columns(geom=ColumnConfig(original_name="geom", excluded=True))
@@ -352,7 +395,9 @@ class TestJoin:
         assert tq.geom_column == "geom"
         assert "geom" not in tq.property_columns
         sql = str(tq.select.compile(dialect=postgresql.dialect()))
-        assert 'ST_SetSRID("communes"."geom"' in sql
+        # The forced projection is for the staging geometry, not the joined one.
+        assert '"communes"."geom" AS geom' in sql
+        assert "ST_SetSRID" not in sql
         assert '"places"."geom"' not in sql
 
     def test_joined_geom_without_staging_geom(self) -> None:
@@ -404,11 +449,14 @@ class TestJoin:
         with pytest.raises(ValueError, match="clash"):
             build_transformation_select(_staging_table(), config, _communes_table())
 
-    def test_joined_geom_clashes_with_renamed_staging_geom(self) -> None:
+    def test_joined_geom_takes_precedence_over_renamed_staging_geom(self) -> None:
         staging = _staging_columns(geom=ColumnConfig(original_name="geom", new_name="shape"))
         config = _join(columns=["geom"], staging_columns=staging)
-        with pytest.raises(ValueError, match="clash"):
-            build_transformation_select(_staging_table(), config, _communes_table())
+        tq = build_transformation_select(_staging_table(), config, _communes_table())
+        assert tq.geom_column == "geom"
+        assert "shape" not in tq.property_columns
+        sql = str(tq.select.compile(dialect=postgresql.dialect()))
+        assert '"places"."geom"' not in sql
 
     def test_joined_column_renamed_ogc_fid_clashes(self) -> None:
         config = _join(columns=[JoinedColumn(original_name="dept", new_name="ogc_fid")])

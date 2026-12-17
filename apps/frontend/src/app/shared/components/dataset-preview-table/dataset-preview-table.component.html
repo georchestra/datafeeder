@@ -14,7 +14,7 @@
       [dataSource]="previewLoading() ? [] : dataSource()"
       class="w-auto text-sm"
     >
-      @for (col of (metadata()?.columns ?? []); track col.original_name) {
+      @for (col of sourceColumns(); track col.original_name) {
       <ng-container [matColumnDef]="col.original_name">
         <th
           mat-header-cell
@@ -24,6 +24,7 @@
           <app-column-header
             [columnConfig]="col"
             [allColumnNames]="allDisplayNames()"
+            [nameEditable]="col.original_name !== 'geom'"
             (actionMenuOpened)="onColumnAction(col.original_name, $event)"
             (nameChanged)="onColumnRename(col.original_name, $event)"
             (nameValidationErrorChanged)="
