@@ -169,7 +169,7 @@ describe('AiGenerateButtonComponent', () => {
     it('should fill the feature catalogue with the generated attributes', async () => {
       mockStore.integrityLink = vi
         .fn()
-        .mockReturnValue({ final_table_name: 'communes' })
+        .mockReturnValue({ layer_qualified_name: 'org:communes' })
       mockApi.invoke.mockResolvedValue({
         title: 'Generated Title',
         abstract: 'Generated abstract.',
@@ -190,7 +190,7 @@ describe('AiGenerateButtonComponent', () => {
         'featureTypeDescriptions',
         [
           {
-            name: 'communes',
+            name: 'org:communes',
             attributes: [
               {
                 name: 'type',

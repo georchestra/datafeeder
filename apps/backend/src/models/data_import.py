@@ -11,7 +11,7 @@ from data_manipulation.models import JoinConfig as JoinConfig
 from data_manipulation.validators import validate_table_name
 from geojson_pydantic import Feature, FeatureCollection
 from geojson_pydantic.geometries import Geometry
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from src.core.task_executor import TaskStatus
 from src.models.integrity_link_rule import IntegrityLinkRule, RuleType, RuleValue
@@ -273,6 +273,13 @@ class IntegrityLinkResponse(BaseModel):
     gs_is_published: bool | None
     access_level: str | None = None
     is_reference_dataset: bool
+
+    @computed_field
+    @property
+    def layer_qualified_name(self) -> str | None:
+        if not self.final_table_name:
+            return None
+        return f"{self.integrity_organization.lower()}:{self.final_table_name}"
 
 
 class IntegrityLinkGsPublishResponse(IntegrityLinkResponse):

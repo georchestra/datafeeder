@@ -35,6 +35,14 @@
   .required {
     @apply text-red-600 ml-0.5;
   }
+  .gn-ui-btn-light {
+    border-color: transparent;
+    background-color: transparent;
+  }
+  /* FIXME: gn-ui should set bg-white on the expanded cell tab, which hides the panel top border */
+  gn-ui-expandable-cells .gn-ui-btn-light {
+    background-color: white;
+  }
 }
 html,
 body {
@@ -118,11 +126,6 @@ html {
       }
     }
   }
-}
-
-.gn-ui-btn-light {
-  border-color: transparent;
-  background-color: transparent;
 }
 
 gn-ui-record-form > div > div {

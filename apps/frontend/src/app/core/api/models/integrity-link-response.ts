@@ -24,6 +24,7 @@ export interface IntegrityLinkResponse {
   } | null
   is_reference_dataset: boolean
   last_retrieval_timestamp: string | null
+  layer_qualified_name: string | null
   metadata_id: string | null
   preset_id?: RecurrencePreset | null
   schedule: string | null
