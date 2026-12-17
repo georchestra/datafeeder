@@ -94,6 +94,9 @@ marker('i18nerror.sync.geonetwork')
 marker('i18nerror.join.unavailable')
 marker('i18nerror.directAccess.tableAlreadyPublished')
 marker('i18nerror.directAccess.layerNameTaken')
+marker('i18nerror.import.dataSource.jsonNotTabularError')
+marker('i18nerror.import.dataSource.jsonNotUtf8Error')
+marker('i18nerror.import.dataSource.timeoutError')
 marker('import.metadataPublication.error')
 
 const POLL_INTERVAL_MS = 500
@@ -108,6 +111,9 @@ const enum ImportStatus {
   FAILED = 'failed'
 }
 /* eslint-enable no-unused-vars */
+
+/** A failed import whose reason the backend names by a translation key. */
+class ImportFailure extends Error {}
 
 export interface ImportWizardData {
   source: SourceData
@@ -626,7 +632,11 @@ export class DataImportWizardComponent {
     } catch (error) {
       console.log(error)
       this.importError.set(
-        this.translate.instant('import.dataSource.genericError')
+        this.translate.instant(
+          error instanceof ImportFailure
+            ? error.message
+            : 'import.dataSource.genericError'
+        )
       )
       if (this.polling()) {
         this.failedDagRun.set(this.dagRunInfo())
@@ -765,7 +775,9 @@ export class DataImportWizardComponent {
             ).pipe(
               catchError(() => of(null)),
               switchMap((note) =>
-                throwError(() => new Error(note ?? 'DAG run failed'))
+                throwError(() =>
+                  note ? new ImportFailure(note) : new Error('DAG run failed')
+                )
               )
             )
           }

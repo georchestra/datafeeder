@@ -6,9 +6,10 @@ from typing import Any, Literal
 
 from airflow.exceptions import AirflowException
 from airflow.sdk import Variable, task, task_group
-from callback import SOURCE_DRIVER_XCOM_KEY
+from callback import FAILURE_CODE_XCOM_KEY, SOURCE_DRIVER_XCOM_KEY
 from data_manipulation.encryption import decrypt_credentials
 from data_manipulation.ingestion import (
+    IngestionError,
     ingest_data_from_database_into_postgis,
     ingest_data_from_file_into_postgis,
     ingest_data_from_ftp_into_postgis,
@@ -48,6 +49,12 @@ def _resolve_staging_table_name(context: dict[str, Any], params: dict[str, Any])
 def _push_driver(context: dict[str, Any], driver: str | None) -> None:
     """Hand the GDAL driver that read the source file, or jq, to the DAG's success callback."""
     context["ti"].xcom_push(key=SOURCE_DRIVER_XCOM_KEY, value=driver)
+
+
+def _push_failure_code(context: dict[str, Any], error: Exception) -> None:
+    """Hand the code of a failure the user can fix to the DAG's failure callback."""
+    if isinstance(error, IngestionError):
+        context["ti"].xcom_push(key=FAILURE_CODE_XCOM_KEY, value=error.code)
 
 
 def _resolve_auth_credentials(
@@ -137,6 +144,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
                 )
                 _push_driver(context, driver)
             except Exception as e:
+                _push_failure_code(context, e)
                 raise AirflowException(f"Failed to ingest data from file: {e}")
 
         @task(task_id="url_ingest_step")
@@ -156,6 +164,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
                 )
                 _push_driver(context, driver)
             except Exception as e:
+                _push_failure_code(context, e)
                 raise AirflowException(f"Failed to ingest data from URL: {e}")
 
         @task(task_id="ftp_ingest_step")
@@ -176,6 +185,7 @@ def ingestion_group(group_id: Literal["initial_ingestion", "refresh_ingestion"])
                 )
                 _push_driver(context, driver)
             except Exception as e:
+                _push_failure_code(context, e)
                 raise AirflowException(f"Failed to ingest data from FTP: {e}")
 
         @task(task_id="database_ingest_step")

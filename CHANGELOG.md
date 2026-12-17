@@ -7,6 +7,8 @@
 - Tabular JSON sources (an array of objects, not GeoJSON) are ingested like a CSV, without geometry.
   The ingestion runs `jq` on them: the Airflow and local executor images now ship it, and a
   host-run backend needs it installed.
+- The import wizard says why a JSON source was rejected (not tabular, not UTF-8) instead of its generic
+  message, with the Airflow and local executors.
 
 ## [2.2.0]
 

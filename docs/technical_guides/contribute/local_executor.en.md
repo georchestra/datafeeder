@@ -73,8 +73,8 @@ DAG calling back.
   under `LOCAL`, since it bypasses `BaseTaskExecutor` and talks to the Airflow API directly — there is no run
   history to show, so the frontend hides the events page.
 - **No timeout.** Airflow's `dagrun_timeout` / `"timed_out"` note mechanism isn't reproduced; `get_task_note`
-  always returns `None`. A stuck ingestion (e.g. a source that hangs) will just occupy a thread pool slot
-  indefinitely.
+  only returns the code of a staging failure the user can fix. A stuck ingestion (e.g. a source that hangs) will
+  just occupy a thread pool slot indefinitely.
 
 None of this matters for the day-to-day loop of importing a file, mapping columns, and checking the published
 layer — which is what `LOCAL` is for. Reach for `make up-celery` (`TASK_EXECUTOR=CELERY`) to test recurrence, and

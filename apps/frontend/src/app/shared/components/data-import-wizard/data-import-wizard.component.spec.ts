@@ -972,6 +972,36 @@ describe('DataImportWizardComponent - Import and Status Polling', () => {
     expect(component.selectedTabIndex()).toBe(0)
   })
 
+  it('should display the reason the backend names for a failed run', async () => {
+    const fixture = TestBed.createComponent(DataImportWizardComponent)
+    const component = fixture.componentInstance
+    fixture.detectChanges()
+
+    component.importData.set({
+      source: {
+        type: 'url',
+        url: 'https://test.com/data.json',
+        authEnabled: false
+      }
+    })
+
+    const promise = component.onSubmitDataset()
+    httpMock
+      .expectOne('http://localhost:8000/ingestion/staging/')
+      .flush(mockImportResponse)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    httpMock.expectOne((r) => r.url.includes('/status')).flush(mockStatusFailed)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    httpMock
+      .expectOne((r) => r.url.includes('/note'))
+      .flush('i18nerror.import.dataSource.jsonNotTabularError')
+    await promise
+
+    expect(component.importError()).toBe(
+      'i18nerror.import.dataSource.jsonNotTabularError'
+    )
+  })
+
   it('should display error when the backend returns an error', async () => {
     const fixture = TestBed.createComponent(DataImportWizardComponent)
     const component = fixture.componentInstance
