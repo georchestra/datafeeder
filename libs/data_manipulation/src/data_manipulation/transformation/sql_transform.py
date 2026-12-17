@@ -213,19 +213,20 @@ def reflect_join_table(
     return Table(join_target.table_name, metadata, autoload_with=engine)
 
 
-def joined_column_clashes(
-    columns: list[ColumnConfig], join: JoinConfig, build_point: bool
-) -> list[str]:
+def joined_column_clashes(columns: list[ColumnConfig], join: JoinConfig) -> list[str]:
     """Return the output names of joined columns that are not unique.
 
     A joined column clashes with a kept staging column, with ``ogc_fid``
-    (the primary key added to the final table), with ``geom`` when the point is
-    built from X/Y or when the column is not the joined geometry, and with an
-    earlier joined column.
+    (the primary key added to the final table), with ``geom`` when it is not the
+    joined geometry, and with an earlier joined column.  The joined geometry never
+    clashes: it takes precedence over the staging geometry and over a point built
+    from X/Y (see :func:`build_transformation_select`).
     """
-    taken = [c.output_name() for c in columns if not c.excluded] + [FID_COLUMN]
-    if build_point:
-        taken.append(DEFAULT_GEOMETRY_COLUMN)
+    taken = [
+        c.output_name()
+        for c in columns
+        if not c.excluded and c.original_name != DEFAULT_GEOMETRY_COLUMN
+    ] + [FID_COLUMN]
     clashes: list[str] = []
     for col in join.columns:
         name = col.output_name()
@@ -243,7 +244,6 @@ def _join_from_clause(
     join_table: Table,
     join: JoinConfig,
     columns: list[ColumnConfig],
-    build_point: bool,
 ) -> FromClause:
     """Validate *join* and return ``table LEFT JOIN join_table`` on the join keys.
 
@@ -264,7 +264,7 @@ def _join_from_clause(
     unknown = [col.original_name for col in join.columns if col.original_name not in join_table.c]
     if unknown:
         raise ValueError(f"Columns {unknown} not found in table '{join_table.name}'")
-    clashes = joined_column_clashes(columns, join, build_point)
+    clashes = joined_column_clashes(columns, join)
     if clashes:
         raise ValueError(
             f"Joined columns {clashes} clash with other output columns or reserved names"
@@ -293,8 +293,10 @@ def build_transformation_select(
         - existing geom, no forced projection → passthrough.
     * optional ``LEFT JOIN`` with another table of the same database
       (``config.join``), whose columns are added after the staging ones, with
-      their own rename and filter.  Its ``geom`` can replace an excluded
-      staging geometry.
+      their own rename and filter.  Its ``geom`` takes precedence over the
+      staging geometry, left out whatever its ``excluded`` flag, and over a
+      point built from X/Y, then not built.  It keeps its own SRID: the forced
+      projection only applies to the staging geometry or to X/Y.
 
     Args:
         table: Reflected SQLAlchemy ``Table`` for the staging table.
@@ -332,11 +334,18 @@ def build_transformation_select(
     join = config.join if config is not None else None
     if join is not None and not join.columns:
         join = None
+    joined_geom = join is not None and any(
+        c.original_name == DEFAULT_GEOMETRY_COLUMN for c in join.columns
+    )
+    if joined_geom:
+        # The joined geometry takes precedence over the staging one and over X/Y.
+        columns = [c for c in columns if c.original_name != DEFAULT_GEOMETRY_COLUMN]
+        build_point = False
     from_clause: FromClause = table
     if join is not None:
         if join_table is None:
             raise ValueError("config.join is set but no join_table was provided")
-        from_clause = _join_from_clause(table, join_table, join, columns, build_point)
+        from_clause = _join_from_clause(table, join_table, join, columns)
 
     select_exprs: list[ColumnElement[Any]] = []
     where_clauses: list[ColumnElement[Any]] = []
@@ -362,8 +371,9 @@ def build_transformation_select(
     if join is not None and join_table is not None:
         for joined in join.columns:
             if joined.original_name == DEFAULT_GEOMETRY_COLUMN:
-                # Replaces the staging geometry, excluded (clashes are rejected above).
-                select_exprs.append(_geom_expr(join_table, geom_srid))
+                # Replaces the staging geometry, left out above. It keeps its own SRID:
+                # the forced projection is about the staging geometry or X/Y.
+                select_exprs.append(_geom_expr(join_table, None))
                 geom_out = DEFAULT_GEOMETRY_COLUMN
             else:
                 joined_col: Column[Any] = join_table.c[joined.original_name]

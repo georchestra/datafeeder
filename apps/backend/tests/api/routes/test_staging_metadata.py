@@ -200,6 +200,23 @@ class TestEditStagingMetadataJoin:
 
         assert link.integrity_transformation["join"] == join.model_dump(mode="json")
 
+    def test_joined_geom_may_replace_a_kept_staging_geom(self) -> None:
+        link = _mock_link(None)
+        join = JOIN.model_copy(update={"columns": [JoinedColumn(original_name="geom")]})
+        config = StagingMetadata(
+            columns=[ColumnConfig(original_name="insee"), ColumnConfig(original_name="geom")],
+            title="t",
+            file_type=None,
+            join=join,
+        )
+
+        _edit_metadata(config, link)
+
+        # The staging geom keeps its flag: it is restored once the joined geom is removed.
+        assert link.integrity_transformation["columns"][1] == ColumnConfig(
+            original_name="geom"
+        ).model_dump(mode="json")
+
     def test_join_with_itself_is_rejected(self) -> None:
         link = _mock_link(None)
         link.id = JOIN.integrity_link_id
@@ -275,6 +292,14 @@ class TestStagingPreviewJoinedGeom:
 
     def test_joined_geom_replacing_excluded_staging_geom_is_mapped(self) -> None:
         response, _ = _preview(_excluded_geom(["nom", "geom"]))
+
+        assert response.is_geographic is True
+        assert response.geojson is not None
+
+    def test_joined_geom_replacing_kept_staging_geom_is_mapped(self) -> None:
+        transformation = _excluded_geom(["nom", "geom"])
+        transformation["columns"][1] = {"original_name": "geom"}
+        response, _ = _preview(transformation)
 
         assert response.is_geographic is True
         assert response.geojson is not None
