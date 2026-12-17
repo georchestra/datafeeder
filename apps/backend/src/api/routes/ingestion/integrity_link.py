@@ -104,6 +104,9 @@ def _sync_metadata_sharing(
 
     try:
         metadata_service.sync_record_sharing(integrity_link.metadata_id, resolved)
+        if integrity_link.gn_is_published:
+            # clear=True in the sharing sync also removes the "All" group privileges
+            metadata_service.toggle_publish_metadata_record(integrity_link.metadata_id, True)
     except Exception:
         logger.error(
             "Failed to sync GN sharing for integrity_link %s",
