@@ -2024,6 +2024,27 @@ class TestListIntegrityLinksAccessRecurrenceFilters:
         )
 
         assert "last_run_status IN ('failed')" in self._where_clause(mock_session)
+        assert "last_run_status IS NULL" not in self._where_clause(mock_session)
+
+    def test_success_status_filter_includes_never_ingested_links(
+        self, mock_session: MagicMock, mock_data_session: MagicMock, mock_console_service: MagicMock
+    ) -> None:
+        """Links without a status (never ingested, e.g. direct access) are filtered as success."""
+        self._empty_result(mock_session)
+
+        list_integrity_links(
+            session=mock_session,
+            data_session=mock_data_session,
+            geo_ctx=self._geo_ctx("user0"),
+            group_ids=[],
+            offset=0,
+            last_run_status=[LastRunStatus.SUCCESS],
+            console_service=mock_console_service,
+        )
+
+        where = self._where_clause(mock_session)
+        assert "last_run_status IN ('success')" in where
+        assert "last_run_status IS NULL" in where
 
     def test_no_last_run_status_param_omits_status_clause(
         self, mock_session: MagicMock, mock_data_session: MagicMock, mock_console_service: MagicMock

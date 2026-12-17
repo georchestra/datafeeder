@@ -51,7 +51,7 @@ export interface ListIntegrityLinksIngestionIntegrityLinksGet$Params {
   reference?: Array<boolean> | null
 
   /**
-   * Filter by outcome of the last finished ingestion run
+   * Filter by outcome of the last finished ingestion run; success also matches links never ingested
    */
   last_run_status?: Array<LastRunStatus> | null
 
