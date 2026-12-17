@@ -134,11 +134,12 @@ ENV UV_LINK_MODE=copy \
     UV_FROZEN=1
 
 # git: uv resolves the geoservercloud dependency from a git URL.
+# jq: the ingestion runs it on JSON sources.
 # libarrow/libparquet: runtime of the Parquet plugin, whose major version must
 # match the libarrow-dev it was built with.
 RUN --mount=type=bind,from=gdal-parquet-plugin,source=/plugins,target=/plugins \
     apt-get update -qq && \
-    apt-get install -y --no-install-recommends git curl libarrow2300 libparquet2300 && \
+    apt-get install -y --no-install-recommends git curl jq libarrow2300 libparquet2300 && \
     rm -rf /var/lib/apt/lists/* && \
     cp /plugins/ogr_Parquet.so "$(gdal-config --plugindir)/"
 

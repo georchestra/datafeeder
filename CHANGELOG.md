@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Tabular JSON sources (an array of objects, not GeoJSON) are ingested like a CSV, without geometry.
+  The ingestion runs `jq` on them: the Airflow and local executor images now ship it, and a
+  host-run backend needs it installed.
+
 ## [2.2.0]
 
 Changes since [2.1.0].

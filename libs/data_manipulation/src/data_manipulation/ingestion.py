@@ -1,4 +1,5 @@
 import codecs
+import contextlib
 import json
 import logging
 import re
@@ -6,6 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import IO
 from urllib.error import URLError
 from urllib.parse import quote, unquote, urlparse
 from urllib.request import urlretrieve
@@ -44,6 +46,20 @@ _WESTERN_LATIN_FALLBACK = frozenset(
 _SHAPEFILE_SIDECAR_SUFFIXES = frozenset(
     {".shx", ".dbf", ".prj", ".cpg", ".sbn", ".sbx", ".qix", ".fbn", ".fbx", ".ain", ".aih"}
 )
+# jq program run on a JSON source GDAL does not read: it must be an array of objects,
+# each wrapped as a GeoJSON feature for ogr2ogr. One object at least must have a key
+# (GDAL drops an empty one): the table would have no column otherwise.
+_JQ_TABULAR_TO_GEOJSON = (
+    'if type == "array" and all(.[]; type == "object")'
+    ' and any(.[]; keys_unsorted | any(. != ""))'
+    ' then {type: "FeatureCollection",'
+    ' features: map({type: "Feature", properties: ., geometry: null})}'
+    ' else error("not an array of objects with at least one key") end'
+)
+# Returned in place of a GDAL driver for a JSON source that went through jq.
+JQ_DRIVER = "jq"
+# jq loads the whole document in memory: a source it can't convert in that time is given up.
+_JQ_TIMEOUT_SECONDS = 300
 # GDAL drivers of the GeoJSON family.
 GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
 
@@ -139,7 +155,8 @@ def ingest_data_from_file_into_postgis(
             :func:`ingest_file_with_ogr2ogr`)
 
     Returns:
-        Name of the GDAL driver that read the file, None when none was identified
+        Name of the GDAL driver that read the file, ``jq`` for a tabular JSON, None when
+        none was identified
     """
     logger.info(f"Ingesting data from file {file_path} into table {table_name}")
 
@@ -174,7 +191,8 @@ def ingest_data_from_ftp_into_postgis(
             :func:`ingest_file_with_ogr2ogr`)
 
     Returns:
-        Name of the GDAL driver that read the file, None when none was identified
+        Name of the GDAL driver that read the file, ``jq`` for a tabular JSON, None when
+        none was identified
     """
     logger.info(f"Ingesting data from FTP {url} into table {table_name}")
 
@@ -427,22 +445,40 @@ def _resolve_zip_source(file_path: str) -> str:
     return source
 
 
-def _run_gdal_tool(command: list[str], *, failure: str) -> str:
-    """Run a GDAL command-line tool and return its standard output.
+def _run_tool(
+    command: list[str],
+    *,
+    failure: str,
+    stdout: IO[str] | None = None,
+    timeout: float | None = None,
+) -> str:
+    """Run a command-line tool (GDAL, jq) and return its standard output, or write it
+    to *stdout* when given.
 
-    Raises with *failure* and the tool's stderr when it fails, or when it is not installed.
+    Raises with *failure* and the tool's stderr when it fails, with *failure* when it runs
+    longer than *timeout* seconds, or when it is not installed.
     """
     binary = command[0]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+        result = subprocess.run(
+            command,
+            stdout=stdout or subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+        )
     except FileNotFoundError as exc:
         logger.error("%s binary not found: %s", binary, failure)
-        raise Exception(f"{binary} (GDAL) is not installed or not on PATH") from exc
+        raise Exception(f"{binary} is not installed or not on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        logger.error("%s timed out after %ss. %s", binary, timeout, failure)
+        raise Exception(f"{failure}: {binary} timed out after {timeout:g} seconds") from exc
     if result.returncode != 0:
         stderr = result.stderr.strip()
         logger.error("%s failed. %s: %s", binary, failure, stderr)
         raise Exception(f"{failure}: {stderr}")
-    return result.stdout
+    return result.stdout or ""
 
 
 def _list_layers(source: str) -> dict[str, bool]:
@@ -454,7 +490,7 @@ def _list_layers(source: str) -> dict[str, bool]:
     # Counts and extents can require a full scan of the source: skip them, only
     # the layer names are needed.
     command = ["ogrinfo", "-json", "-ro", "-so", "-nocount", "-noextent", "-nomd", source]
-    stdout = _run_gdal_tool(command, failure=f"Could not read the layers of {Path(source).name}")
+    stdout = _run_tool(command, failure=f"Could not read the layers of {Path(source).name}")
     try:
         return {
             layer["name"]: bool(layer.get("geometryFields"))
@@ -509,7 +545,7 @@ def _identify_driver(file_path: str) -> str | None:
     ``gdalmanage identify`` runs each driver's quick check on the first bytes, so it
     costs the same on a multi-GB file, unlike opening it with ogrinfo.
     """
-    output = _run_gdal_tool(
+    output = _run_tool(
         ["gdalmanage", "identify", file_path],
         failure=f"Could not identify the format of {Path(file_path).name}",
     ).strip()
@@ -522,6 +558,24 @@ def _looks_like_json(file_path: str) -> bool:
     with open(file_path, "rb") as f:
         head = f.read(64).removeprefix(codecs.BOM_UTF8).lstrip()
     return head[:1] in (b"[", b"{")
+
+
+def _require_utf8(file_path: str) -> None:
+    """Raise when the local file *file_path* is not UTF-8.
+
+    jq replaces the bytes it can't decode instead of failing: the text would be staged
+    damaged, without an error.
+    """
+    decoder = codecs.getincrementaldecoder("utf-8")()
+    try:
+        with open(file_path, "rb") as f:
+            while chunk := f.read(1024 * 1024):
+                decoder.decode(chunk)
+            decoder.decode(b"", final=True)
+    except UnicodeDecodeError as exc:
+        raise Exception(
+            f"{Path(file_path).name} is not encoded in UTF-8: JSON sources must be UTF-8"
+        ) from exc
 
 
 def ingest_file_with_ogr2ogr(
@@ -546,7 +600,8 @@ def ingest_file_with_ogr2ogr(
             :func:`_select_layer`)
 
     Returns:
-        Name of the GDAL driver that read the file, None when none was identified
+        Name of the GDAL driver that read the file, ``jq`` for a tabular JSON, None when
+        none was identified
     """
     validate_table_name(table_name, max_length=POSTGIS_TABLE_NAME_MAX_LENGTH)
     validate_schema_name(schema)
@@ -557,56 +612,66 @@ def ingest_file_with_ogr2ogr(
     source = _resolve_zip_source(file_path)
     # On the resolved path, so the file inside an archive is the one identified.
     driver = _identify_driver(source)
-    # A member of an archive can't be opened by path: left to ogr2ogr's own error.
-    if driver is None and source == file_path and _looks_like_json(file_path):
-        raise Exception(
-            f"{Path(file_path).name} is JSON but not GeoJSON: plain JSON sources are not "
-            "supported yet"
-        )
-    file_path = source
-    # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
-    source_layer = _select_layer(file_path) if check_layers else None
+    with contextlib.ExitStack() as cleanup:
+        tabular_json_options: list[str] = []
+        # A member of an archive can't be opened by path: left to ogr2ogr's own error.
+        if driver is None and source == file_path and _looks_like_json(file_path):
+            _require_utf8(file_path)
+            geojson = cleanup.enter_context(tempfile.NamedTemporaryFile("w", suffix=".geojson"))
+            _run_tool(
+                ["jq", "-c", _JQ_TABULAR_TO_GEOJSON, file_path],
+                failure=f"{Path(file_path).name} is JSON but not tabular",
+                stdout=geojson,
+                timeout=_JQ_TIMEOUT_SECONDS,
+            )
+            # No geometry column, as for a CSV.
+            source, tabular_json_options = geojson.name, ["-nlt", "NONE"]
+            driver = JQ_DRIVER
+        file_path = source
+        # After resolving the path, so a multi-layer GeoPackage inside a ZIP is caught too.
+        source_layer = _select_layer(file_path) if check_layers else None
 
-    pg_connection = _build_pg_connection_string(engine)
+        pg_connection = _build_pg_connection_string(engine)
 
-    command = [
-        "ogr2ogr",
-        "-f",
-        "PostgreSQL",
-        pg_connection,
-        file_path,
-        # Positional source layer: only this one is copied
-        *([source_layer] if source_layer else []),
-        "-nln",
-        f"{schema}.{table_name}",
-        "-overwrite",
-        "-forceNullable",
-        # Single geometries (e.g. a shapefile of simple Polygons) are promoted to
-        # their Multi* equivalent so a later chunk/feature that happens to be a
-        # Multi* geometry doesn't clash with the column type PostGIS inferred
-        # from the first rows.
-        "-nlt",
-        "PROMOTE_TO_MULTI",
-        "-lco",
-        f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
-        "-lco",
-        f"FID={_STAGING_FID_COLUMN}",
-        "-lco",
-        f"SCHEMA={schema}",
-    ]
+        command = [
+            "ogr2ogr",
+            "-f",
+            "PostgreSQL",
+            pg_connection,
+            file_path,
+            # Positional source layer: only this one is copied
+            *([source_layer] if source_layer else []),
+            "-nln",
+            f"{schema}.{table_name}",
+            "-overwrite",
+            "-forceNullable",
+            # Single geometries (e.g. a shapefile of simple Polygons) are promoted to
+            # their Multi* equivalent so a later chunk/feature that happens to be a
+            # Multi* geometry doesn't clash with the column type PostGIS inferred
+            # from the first rows.
+            "-nlt",
+            "PROMOTE_TO_MULTI",
+            "-lco",
+            f"GEOMETRY_NAME={DEFAULT_GEOMETRY_COLUMN}",
+            "-lco",
+            f"FID={_STAGING_FID_COLUMN}",
+            "-lco",
+            f"SCHEMA={schema}",
+            *tabular_json_options,
+        ]
 
-    # Only set when the shapefile has no .cpg and is not UTF-8; otherwise GDAL's
-    # own handling (.cpg, or UTF-8 by default) is already correct.
-    if shape_encoding is not None:
-        command += ["--config", "SHAPE_ENCODING", shape_encoding]
+        # Only set when the shapefile has no .cpg and is not UTF-8; otherwise GDAL's
+        # own handling (.cpg, or UTF-8 by default) is already correct.
+        if shape_encoding is not None:
+            command += ["--config", "SHAPE_ENCODING", shape_encoding]
 
-    logger.info(f"Running ogr2ogr to ingest {file_path} into {schema}.{table_name}")
+        logger.info(f"Running ogr2ogr to ingest {file_path} into {schema}.{table_name}")
 
-    # --------
-    # WARNING: don't log the command as the PG connection string contains credentials
-    # --------
-    _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
-    _drop_staging_fid(engine, schema, table_name)
+        # --------
+        # WARNING: don't log the command as the PG connection string contains credentials
+        # --------
+        _run_ogr2ogr(command, context=f"ingesting {file_path} into {schema}.{table_name}")
+        _drop_staging_fid(engine, schema, table_name)
     return driver
 
 
@@ -630,7 +695,8 @@ def ingest_data_from_url_into_postgis(
             :func:`ingest_file_with_ogr2ogr`)
 
     Returns:
-        Name of the GDAL driver that read the file, None when none was identified
+        Name of the GDAL driver that read the file, ``jq`` for a tabular JSON, None when
+        none was identified
     """
     try:
         logger.info(f"Ingesting data from url {url} into table {table_name}")

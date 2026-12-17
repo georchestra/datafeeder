@@ -46,7 +46,7 @@ def _resolve_staging_table_name(context: dict[str, Any], params: dict[str, Any])
 
 
 def _push_driver(context: dict[str, Any], driver: str | None) -> None:
-    """Hand the GDAL driver that read the source file to the DAG's success callback."""
+    """Hand the GDAL driver that read the source file, or jq, to the DAG's success callback."""
     context["ti"].xcom_push(key=SOURCE_DRIVER_XCOM_KEY, value=driver)
 
 

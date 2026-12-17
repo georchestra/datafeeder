@@ -15,7 +15,7 @@ from data_manipulation import (
 )
 from data_manipulation.constants import FID_COLUMN
 from data_manipulation.database import schema_exists, table_exists
-from data_manipulation.ingestion import GEOJSON_DRIVERS
+from data_manipulation.ingestion import GEOJSON_DRIVERS, JQ_DRIVER
 from data_manipulation.logging import configure_logging
 from data_manipulation.models import ForceProjection as DataManipulationForceProjection
 from data_manipulation.utils import build_db_uri, sanitize_name
@@ -746,7 +746,7 @@ def _delete_temp_source_file(integrity_link: IntegrityLink) -> None:
 def dag_success_callback(
     session: DatafeederSessionDep,
     integrity_link_id: str = Query(..., description="IntegrityLink ID"),
-    driver: str | None = Query(None, description="GDAL driver that read the source file"),
+    driver: str | None = Query(None, description="GDAL driver that read the source file, or jq"),
 ) -> None:
     """
     Success callback endpoint called by Airflow DAG on successful completion.
@@ -756,7 +756,7 @@ def dag_success_callback(
     Args:
         session: Database session (injected)
         integrity_link_id: IntegrityLink UUID (required)
-        driver: GDAL driver that read the source file, when ingestion identified one
+        driver: GDAL driver that read the source file, or jq, when ingestion identified one
     """
     integrity_link = session.get(IntegrityLink, UUID(integrity_link_id))
     if not integrity_link:
@@ -772,7 +772,9 @@ def dag_success_callback(
         else integrity_link.created_at
     )
     integrity_link.staging_retrieve_time = now - created_at
-    if driver in GEOJSON_DRIVERS:
+    if driver == JQ_DRIVER:
+        integrity_link.source_file_type = FileType.JSON
+    elif driver in GEOJSON_DRIVERS:
         integrity_link.source_file_type = FileType.GEOJSON
     session.commit()
     session.refresh(integrity_link)
