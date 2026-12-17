@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from data_manipulation.ingestion import JSON_NOT_TABULAR, IngestionError
 
 from src.core.task_executor import ProcessSource, TaskStatus
 from src.services.executors.local_executor import LocalTaskExecutor
@@ -110,6 +111,25 @@ class TestLocalTaskExecutorStaging:
             assert status.status == TaskStatus.FAILED
             assert "boom" in executor.get_task_logs("staging_dag", "run-3")
 
+    def test_trigger_staging_task_failure_notes_the_code_of_an_ingestion_error(self) -> None:
+        executor = _sync_executor()
+
+        with (
+            patch(
+                "src.services.executors.local_executor.ingest_data_from_file_into_postgis",
+                side_effect=IngestionError(JSON_NOT_TABULAR, "data.json is JSON but not tabular"),
+            ),
+            patch("src.services.executors.local_executor.requests.post"),
+        ):
+            executor.trigger_staging_task(
+                run_id="run-5",
+                staging_table_name="stg_table",
+                source="/tmp/data.json",
+                source_type="FILE",
+            )
+
+        assert executor.get_task_note("staging_dag", "run-5") == JSON_NOT_TABULAR
+
     def test_trigger_staging_task_unsupported_source_type_fails(self) -> None:
         executor = _sync_executor()
 
@@ -130,7 +150,7 @@ class TestLocalTaskExecutorStaging:
         with pytest.raises(ValueError):
             executor.get_task_status("staging_dag", "unknown")
 
-    def test_get_task_note_always_none(self) -> None:
+    def test_get_task_note_unknown_run(self) -> None:
         executor = _sync_executor()
         assert executor.get_task_note("staging_dag", "whatever") is None
 

@@ -24,6 +24,9 @@ from sqlalchemy.engine import Engine
 
 from data_manipulation.ingestion import (
     _JQ_TABULAR_TO_GEOJSON,  # type: ignore[reportPrivateUsage]
+    JSON_NOT_TABULAR,
+    JSON_NOT_UTF8,
+    IngestionError,
     _build_pg_connection_string,  # type: ignore[reportPrivateUsage]
     _detect_shapefile_encoding,  # type: ignore[reportPrivateUsage]
     _identify_driver,  # type: ignore[reportPrivateUsage]
@@ -564,8 +567,9 @@ class TestIngestFileWithOgr2ogr:
         mock_run.return_value = subprocess.CompletedProcess(
             args=["jq"], returncode=5, stdout="", stderr="jq: error: not an array of objects"
         )
-        with pytest.raises(Exception, match="data.json is JSON but not tabular"):
+        with pytest.raises(IngestionError, match="data.json is JSON but not tabular") as error:
             ingest_file_with_ogr2ogr("/tmp/data.json", "places", engine)
+        assert error.value.code == JSON_NOT_TABULAR
         mock_run.assert_called_once()
 
     @pytest.mark.usefixtures("utf8")
@@ -617,8 +621,9 @@ class TestIngestFileWithOgr2ogr:
     ) -> None:
         source = tmp_path / "data.json"
         source.write_bytes('[{"nom": "Genève"}]'.encode("latin-1"))
-        with pytest.raises(Exception, match="data.json is not encoded in UTF-8"):
+        with pytest.raises(IngestionError, match="data.json is not encoded in UTF-8") as error:
             ingest_file_with_ogr2ogr(str(source), "places", engine)
+        assert error.value.code == JSON_NOT_UTF8
         mock_run.assert_not_called()
 
     @pytest.mark.parametrize("identified", ["JSONFG", None])

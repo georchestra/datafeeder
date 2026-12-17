@@ -1,7 +1,8 @@
 """Airflow task executor implementation."""
 
 import logging
-from datetime import datetime
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from airflow_client.client.models.dag_run_state import DagRunState
@@ -14,6 +15,10 @@ from src.services.airflow_client import get_dag_run_api
 from src.services.airflow_logs import generate_failed_dag_run_logs
 
 logger = logging.getLogger(__name__)
+
+_NOTE_POLL_INTERVAL_S = 2
+# Airflow runs the failure callback that writes the note seconds after the run fails.
+_NOTE_WAIT = timedelta(seconds=20)
 
 
 def _convert_airflow_status(airflow_status: DagRunState) -> TaskStatus:
@@ -127,6 +132,15 @@ class AirflowTaskExecutor(BaseTaskExecutor):
         return generate_failed_dag_run_logs(task_id, run_id)
 
     def get_task_note(self, task_id: str, run_id: str) -> str | None:
-        """Get the note attached to a DAG run in Airflow."""
-        dag_run = get_dag_run_api().get_dag_run(dag_id=task_id, dag_run_id=run_id)
-        return dag_run.note
+        """Get the note attached to a DAG run in Airflow, waiting for the failure callback
+        of a run that has just failed to write it."""
+        while True:
+            dag_run = get_dag_run_api().get_dag_run(dag_id=task_id, dag_run_id=run_id)
+            just_failed = (
+                dag_run.state == DagRunState.FAILED
+                and dag_run.end_date is not None
+                and datetime.now(timezone.utc) - dag_run.end_date < _NOTE_WAIT
+            )
+            if dag_run.note is not None or not just_failed:
+                return dag_run.note
+            time.sleep(_NOTE_POLL_INTERVAL_S)

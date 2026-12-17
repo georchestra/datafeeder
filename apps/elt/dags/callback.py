@@ -11,6 +11,8 @@ logger = logging.getLogger(__name__)
 LOG_DIR = "/opt/airflow/logs"
 # XCom of an ingest task: the GDAL driver that read the source file, or jq.
 SOURCE_DRIVER_XCOM_KEY = "source_driver"
+# XCom of a failed task: the code of a failure the user can fix (IngestionError.code).
+FAILURE_CODE_XCOM_KEY = "failure_code"
 
 
 def dag_success_callback_remove_files(
@@ -45,7 +47,8 @@ def _dag_failure_callback(context: dict[str, Any]) -> None:
     params = context.get("params", {})
     callback_url = params.get("failure_callback_url")
     if callback_url:
-        reason: str = context.get("reason", "")
+        # The task instance of a failure callback is the one that failed the run.
+        reason: str = _pushed(context, FAILURE_CODE_XCOM_KEY) or context.get("reason", "")
         call_callback(f"{callback_url}&reason={quote(reason)}", "failure")
 
 

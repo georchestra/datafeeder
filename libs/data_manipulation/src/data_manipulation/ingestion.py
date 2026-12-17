@@ -62,6 +62,17 @@ JQ_DRIVER = "jq"
 _JQ_TIMEOUT_SECONDS = 300
 # GDAL drivers of the GeoJSON family.
 GEOJSON_DRIVERS = frozenset({"GeoJSON", "GeoJSONSeq", "JSONFG", "TopoJSON", "ESRIJSON"})
+# Codes of the failures the user can fix (IngestionError.code).
+JSON_NOT_TABULAR = "json_not_tabular"
+JSON_NOT_UTF8 = "json_not_utf8"
+
+
+class IngestionError(Exception):
+    """An ingestion failure the user can fix, named by *code* for the caller to report."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 def _build_pg_connection_string(engine: Engine) -> str:
@@ -451,12 +462,14 @@ def _run_tool(
     failure: str,
     stdout: IO[str] | None = None,
     timeout: float | None = None,
+    failure_code: str | None = None,
 ) -> str:
     """Run a command-line tool (GDAL, jq) and return its standard output, or write it
     to *stdout* when given.
 
-    Raises with *failure* and the tool's stderr when it fails, with *failure* when it runs
-    longer than *timeout* seconds, or when it is not installed.
+    Raises with *failure* and the tool's stderr when it fails (an :class:`IngestionError`
+    when *failure_code* is given), with *failure* when it runs longer than *timeout*
+    seconds, or when it is not installed.
     """
     binary = command[0]
     try:
@@ -477,7 +490,8 @@ def _run_tool(
     if result.returncode != 0:
         stderr = result.stderr.strip()
         logger.error("%s failed. %s: %s", binary, failure, stderr)
-        raise Exception(f"{failure}: {stderr}")
+        message = f"{failure}: {stderr}"
+        raise IngestionError(failure_code, message) if failure_code else Exception(message)
     return result.stdout or ""
 
 
@@ -573,8 +587,9 @@ def _require_utf8(file_path: str) -> None:
                 decoder.decode(chunk)
             decoder.decode(b"", final=True)
     except UnicodeDecodeError as exc:
-        raise Exception(
-            f"{Path(file_path).name} is not encoded in UTF-8: JSON sources must be UTF-8"
+        raise IngestionError(
+            JSON_NOT_UTF8,
+            f"{Path(file_path).name} is not encoded in UTF-8: JSON sources must be UTF-8",
         ) from exc
 
 
@@ -623,6 +638,7 @@ def ingest_file_with_ogr2ogr(
                 failure=f"{Path(file_path).name} is JSON but not tabular",
                 stdout=geojson,
                 timeout=_JQ_TIMEOUT_SECONDS,
+                failure_code=JSON_NOT_TABULAR,
             )
             # No geometry column, as for a CSV.
             source, tabular_json_options = geojson.name, ["-nlt", "NONE"]

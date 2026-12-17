@@ -1,7 +1,6 @@
-import time
-
 from airflow_client.client.exceptions import NotFoundException
 from airflow_client.client.models.dag_run_collection_response import DAGRunCollectionResponse
+from data_manipulation.ingestion import JSON_NOT_TABULAR, JSON_NOT_UTF8
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
@@ -15,8 +14,12 @@ from src.services.executor_factory import get_task_executor
 
 router = APIRouter(prefix="/airflow", tags=["Airflow"])
 
-_NOTE_POLL_INTERVAL_S = 2
-_NOTE_MAX_ATTEMPTS = 3
+# Translation key of each DAG run note the frontend may be told about.
+_NOTE_ERROR_KEYS = {
+    "timed_out": "i18nerror.import.dataSource.timeoutError",
+    JSON_NOT_TABULAR: "i18nerror.import.dataSource.jsonNotTabularError",
+    JSON_NOT_UTF8: "i18nerror.import.dataSource.jsonNotUtf8Error",
+}
 
 
 @router.get("/dags/{dag_id}/runs/{intlink_id}")
@@ -78,33 +81,25 @@ def get_dag_run_note(
     group_ids: GroupIdsDep,
 ) -> str | None:
     """
-    Return the note attached to a DAG run, but only if its value is ``"timed_out"``.
+    Return the translation key of the note attached to a DAG run, but only if the note
+    is one of ``_NOTE_ERROR_KEYS``.
 
     This filter is a security measure: DAG run notes are free-text fields that could
     inadvertently contain sensitive runtime data (e.g. stack traces, file paths, user
-    inputs). By allow-listing only the known sentinel value we prevent leaking any
+    inputs). By allow-listing only the known sentinel values we prevent leaking any
     unintended information to the frontend.
 
-    The endpoint polls Airflow internally (up to ``_NOTE_MAX_ATTEMPTS`` times with
-    ``_NOTE_POLL_INTERVAL_S`` seconds between each attempt) to absorb the latency
-    between the DAG run reaching FAILED state and the failure callback writing the
-    note. The frontend therefore makes a single request and waits for the result.
+    The executor absorbs the latency between the DAG run reaching FAILED state and the
+    failure callback writing the note. The frontend therefore makes a single request
+    and waits for the result.
     """
     # Note: this endpoint is intentionally not using auth checking as integrity link
     # table may have been removed in case of DAG run timeout, but we still want to be
     # able to check the note to display a proper message in the UI.
 
     try:
-        executor = get_task_executor()
-        note: str | None = None
-        for _ in range(_NOTE_MAX_ATTEMPTS):
-            note = executor.get_task_note(dag_id, dag_run_id)
-            if note is not None:
-                break
-            time.sleep(_NOTE_POLL_INTERVAL_S)
-        if note != "timed_out":
-            return None
-        return "i18nerror.import.dataSource.timeoutError"
+        note = get_task_executor().get_task_note(dag_id, dag_run_id)
+        return _NOTE_ERROR_KEYS.get(note) if note else None
     except NotFoundException:
         raise HTTPException(status_code=404, detail=f"DAG run not found: {dag_id}/{dag_run_id}")
     except Exception as e:

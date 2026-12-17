@@ -26,7 +26,7 @@ dataset whose cron schedule matches that minute, with the same run id as the Air
 
 - **No task logs.** Logs stay in the worker output: `get_task_logs` returns an empty string.
 - **No run history.** The events page reads the Airflow API, so the frontend hides it.
-- **No timeout.** `get_task_note` always returns `None`.
+- **No timeout, no failure reason.** `get_task_note` always returns `None`: the wizard shows its generic message for every failed import, also when the Airflow and local executors name the reason (a JSON source that is not tabular or not UTF-8).
 - The dispatch tick shares the default queue with staging/processing tasks: if all workers are busy for more than 50 s, that minute's scheduled runs are skipped.
 - No overlap protection: a scheduled run can start while the previous one is still running, and the second one then fails.
 - Deleting or reassigning a dataset does not cancel its Celery runs that are still running.

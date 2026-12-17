@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -208,6 +208,36 @@ class TestAirflowTaskExecutor:
             assert result.run_id == "run-789"
             assert result.status == TaskStatus.SUCCESS
             assert result.execution_date is None
+
+    def test_get_task_note_waits_for_the_failure_callback(self) -> None:
+        executor = AirflowTaskExecutor()
+
+        with (
+            patch("src.services.executors.airflow_executor.get_dag_run_api") as mock_get_api,
+            patch("src.services.executors.airflow_executor.time.sleep") as mock_sleep,
+        ):
+            now = datetime.now(timezone.utc)
+            mock_get_api.return_value.get_dag_run.side_effect = [
+                MagicMock(note=note, state=DagRunState.FAILED, end_date=now)
+                for note in (None, "json_not_tabular")
+            ]
+
+            assert executor.get_task_note("staging_dag", "run-123") == "json_not_tabular"
+            mock_sleep.assert_called_once()
+
+    def test_get_task_note_does_not_wait_for_a_run_that_did_not_fail(self) -> None:
+        executor = AirflowTaskExecutor()
+
+        with (
+            patch("src.services.executors.airflow_executor.get_dag_run_api") as mock_get_api,
+            patch("src.services.executors.airflow_executor.time.sleep") as mock_sleep,
+        ):
+            mock_get_api.return_value.get_dag_run.return_value = MagicMock(
+                note=None, state=DagRunState.SUCCESS, end_date=datetime.now(timezone.utc)
+            )
+
+            assert executor.get_task_note("staging_dag", "run-123") is None
+            mock_sleep.assert_not_called()
 
     def test_get_task_logs(self) -> None:
         executor = AirflowTaskExecutor()
