@@ -463,6 +463,7 @@ class TestSyncAfterUpsertRule:
             source_import_type=ImportType.URL,
             staging_table_name="staging_test",
             metadata_id="meta-uuid",
+            gn_is_published=True,
         )
 
         # Three exec calls: access check, rule lookup, rules for sync
@@ -513,6 +514,7 @@ class TestSyncAfterUpsertRule:
             )
 
         mock_ms.sync_record_sharing.assert_called_once_with("meta-uuid", [("C2C", RuleValue.READ)])
+        mock_ms.toggle_publish_metadata_record.assert_called_once_with("meta-uuid", True)
 
     def test_sync_called_in_role_mode(
         self, mock_session: MagicMock, integrity_link_id: str
@@ -575,6 +577,7 @@ class TestSyncAfterUpsertRule:
         mock_ms.sync_record_sharing.assert_called_once_with(
             "meta-uuid", [("ROLE_ADMIN", RuleValue.WRITE)]
         )
+        mock_ms.toggle_publish_metadata_record.assert_not_called()
 
     def test_sync_not_called_when_no_metadata_id(
         self, mock_session: MagicMock, integrity_link_id: str
