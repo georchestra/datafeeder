@@ -3,7 +3,13 @@ from unittest.mock import MagicMock, patch
 import httpx
 import pytest
 
+from src.services import console_service
 from src.services.console_service import ConsoleService, ConsoleServiceError
+
+
+@pytest.fixture(autouse=True)
+def _clear_console_cache() -> None:
+    console_service._cache.clear()  # pyright: ignore[reportPrivateUsage]
 
 
 class TestConsoleService:
@@ -144,6 +150,7 @@ class TestConsoleService:
         result = service.get_all_roles()
 
         assert result == roles
+        assert service.get_all_roles() == roles
         mock_get.assert_called_once_with("http://console.example.com/internal/roles", timeout=5.0)
 
     @patch("src.services.console_service.httpx.get")
