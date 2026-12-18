@@ -1,37 +1,10 @@
-import functools
-import time
-from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import httpx
 
 from src.core.logging import get_logger
 
 logger = get_logger()
-
-CACHE_TTL_SECONDS = 300
-_cache: dict[tuple[Any, ...], tuple[float, Any]] = {}
-
-
-def _cached[T](method: Callable[..., T]) -> Callable[..., T]:
-    """Cache non-empty results per console URL and arguments for CACHE_TTL_SECONDS."""
-
-    @functools.wraps(method)
-    def wrapper(self: "ConsoleService", *args: Any) -> T:
-        key = (
-            method.__name__,
-            self.console_url,
-            *(tuple(sorted(cast(list[str], a))) if isinstance(a, list) else a for a in args),
-        )
-        hit = _cache.get(key)
-        if hit and hit[0] > time.monotonic():
-            return hit[1]
-        result = method(self, *args)
-        if result:
-            _cache[key] = (time.monotonic() + CACHE_TTL_SECONDS, result)
-        return result
-
-    return wrapper
 
 
 class ConsoleServiceError(Exception):
@@ -100,7 +73,6 @@ class ConsoleService:
             )
             return None
 
-    @_cached
     def get_all_roles(self) -> list[dict[str, Any]]:
         """Fetch all roles from geOrchestra console API.
 
@@ -122,7 +94,6 @@ class ConsoleService:
         except Exception as exc:
             raise ConsoleServiceError(f"Failed to fetch roles from console API: {exc}") from exc
 
-    @_cached
     def fetch_users_by_usernames(self, usernames: list[str]) -> dict[str, str]:
         """Resolve usernames to display names via the console batch endpoint.
 
@@ -193,7 +164,6 @@ class ConsoleService:
             if org.get("shortName") and org.get("name")
         }
 
-    @_cached
     def get_all_organizations(self) -> list[dict[str, Any]]:
         """Fetch all organizations from geOrchestra console API.
 
