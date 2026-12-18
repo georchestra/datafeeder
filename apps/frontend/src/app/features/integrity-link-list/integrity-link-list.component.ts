@@ -28,6 +28,7 @@ import {
   DropdownMultiselectComponent
 } from 'geonetwork-ui'
 import { Api } from '../../core/api/api'
+import { ApiCacheStore } from '../../core/stores/api-cache.store'
 import {
   deleteIntegrityLinkIngestionIntegrityLinkIntegrityLinkIdDelete,
   listIntegrityLinkAccessLevelsIngestionIntegrityLinksAccessLevelsGet,
@@ -128,6 +129,7 @@ export class IntegrityLinkListComponent {
   readonly emptyImportType = EMPTY_IMPORT_TYPE
 
   private api = inject(Api)
+  private apiCache = inject(ApiCacheStore)
   private router = inject(Router)
   private translate = inject(TranslateService)
   private matDialog = inject(MatDialog)
@@ -254,9 +256,8 @@ export class IntegrityLinkListComponent {
             listIntegrityLinkOrganizationsIngestionIntegrityLinksOrganizationsGet,
             {}
           ),
-          this.api.invoke(
-            listIntegrityLinkOwnersIngestionIntegrityLinksOwnersGet,
-            {}
+          this.apiCache.get(
+            listIntegrityLinkOwnersIngestionIntegrityLinksOwnersGet
           ),
           this.api.invoke(
             listIntegrityLinkAccessLevelsIngestionIntegrityLinksAccessLevelsGet,
@@ -458,6 +459,9 @@ export class IntegrityLinkListComponent {
       )
       this.integrityLinks.update((items) => items.filter((l) => l.id !== id))
       this.total.update((total) => (total === null ? null : total - 1))
+      this.apiCache.invalidate(
+        listIntegrityLinkOwnersIngestionIntegrityLinksOwnersGet
+      )
       this.loadFilterChoices()
     } catch (error) {
       console.error('Failed to delete integrity link:', error)
