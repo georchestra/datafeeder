@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -272,7 +273,7 @@ def process_staging_data(
 
 
 @internal_router.post("/dag_success")
-async def dag_success_callback(
+def dag_success_callback(
     datafeeder_session: DatafeederSessionDep,
     geoserver_service: GeoServerServiceDep,
     metadata_service: MetadataServiceDep,
@@ -315,8 +316,10 @@ async def dag_success_callback(
     try:
         extent = read_table_extent(data_engine, target_schema, final_table_name)
         is_geographic = extent.is_geographic
-        await publish_data_db_table(
-            geoserver_service, integrity_link, final_table_name, target_schema, extent
+        asyncio.run(
+            publish_data_db_table(
+                geoserver_service, integrity_link, final_table_name, target_schema, extent
+            )
         )
     except Exception as e:
         logger.error(
@@ -360,7 +363,7 @@ async def dag_success_callback(
 
 
 @internal_router.post("/dag_failure")
-async def dag_failure_callback(
+def dag_failure_callback(
     data_session: DataSessionDep,
     datafeeder_session: DatafeederSessionDep,
     integrity_link_id: str = Query(..., description="IntegrityLink ID"),
