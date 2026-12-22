@@ -54,8 +54,8 @@ def get_join_target(integrity_link_id: UUID, session: Session) -> JoinTarget | N
 def joins_geom(transformation: IntegrityTransformation | None) -> bool:
     """True when the join adds the geometry of the joined dataset.
 
-    It then replaces the staging geometry, which must be excluded (see
-    build_transformation_select).
+    It then takes precedence over the staging geometry, left out whether excluded
+    or not (see build_transformation_select).
     """
     join = transformation.join if transformation is not None else None
     return join is not None and any(

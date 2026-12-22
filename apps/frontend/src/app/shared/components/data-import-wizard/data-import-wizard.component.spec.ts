@@ -2588,17 +2588,15 @@ describe('DataImportWizardComponent - Join', () => {
     expect(component.joinClashes()).toEqual([])
   })
 
-  it('counts geom as a clash when the point is built from X/Y', () => {
+  it('lets the joined geom take precedence over a point built from X/Y', () => {
     const { component } = createOnPreviewStep()
     component.join.set({ ...JOIN, columns: [{ original_name: 'geom' }] })
-    expect(component.joinClashes()).toEqual([])
-
     component.forceProjection.set({
       type: 'EPSG:4326',
       x_column: 'lon',
       y_column: 'lat'
     })
-    expect(component.joinClashes()).toEqual(['geom'])
+    expect(component.joinClashes()).toEqual([])
   })
 
   it('a renamed joined column no longer clashes and is saved', fakeAsync(() => {
@@ -2660,7 +2658,7 @@ describe('DataImportWizardComponent - Join', () => {
     expect(component.joinClashes()).toEqual(['nom', 'dept'])
   })
 
-  it('compares the joined geom with the kept source geom even when renamed', () => {
+  it('lets the joined geom take precedence over the kept source geom', () => {
     const { component } = createOnPreviewStep()
     component.columnConfigs.set([
       { original_name: 'insee' },
@@ -2671,7 +2669,7 @@ describe('DataImportWizardComponent - Join', () => {
       columns: [{ original_name: 'geom', new_name: 'other' }]
     })
 
-    expect(component.joinClashes()).toEqual(['geom'])
+    expect(component.joinClashes()).toEqual([])
   })
 
   it('saves the filter of a joined column', () => {
