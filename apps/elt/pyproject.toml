@@ -13,18 +13,20 @@ readme = "README.md"
 requires-python = "==3.13.*"
 dependencies = [
     "data_manipulation",
-    "apache-airflow==3.4.0",  # keep in sync with AIRFLOW_VERSION in docker/Dockerfile.airflow
+    "apache-airflow==3.4.1",  # keep in sync with AIRFLOW_VERSION in docker/Dockerfile.airflow
     # Providers pinned to the versions of Airflow's constraints file for this
     # airflow version (constraints-<AIRFLOW_VERSION>/constraints-3.13.txt), i.e.
     # what the default apache/airflow image ships: newer releases are not
     # guaranteed to work with it (celery provider 4.0.0 fails to import with
     # celery 5.7). Bump them together with apache-airflow.
-    "apache-airflow-providers-postgres==7.1.1",
+    "apache-airflow-providers-postgres==7.1.2",
+    "apache-airflow-providers-standard==1.22.1",
+    "apache-airflow-providers-common-sql==3.2.0",
     # celery and fab are required by docker/compose.airflow.yaml, which sets
     # CeleryExecutor and FabAuthManager. docker/Dockerfile.airflow builds on the
     # slim airflow image, which ships neither, and installs what this lock declares.
-    "apache-airflow-providers-celery==3.26.0",
-    "apache-airflow-providers-fab==3.10.2",
+    "apache-airflow-providers-celery==4.0.1",
+    "apache-airflow-providers-fab==3.12.0",
 ]
 
 [dependency-groups]

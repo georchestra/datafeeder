@@ -1,7 +1,7 @@
 # Display help message by default
 default: help
 
-AIRFLOW_VERSION ?= 3.4.0
+AIRFLOW_VERSION ?= 3.4.1
 export AIRFLOW_VERSION
 
 help: ## Display this help message

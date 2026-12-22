@@ -10,6 +10,10 @@
 - The import wizard says why a JSON source was rejected (not tabular, not UTF-8) instead of its generic
   message, with the Airflow and local executors.
 
+### Changed
+
+- Airflow bumped to 3.4.1, along with its Python client.
+
 ### Fixed
 
 - Downloaded Airflow logs include the level, the exception and its stack trace.
