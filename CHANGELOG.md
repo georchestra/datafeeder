@@ -10,6 +10,10 @@
 - The import wizard says why a JSON source was rejected (not tabular, not UTF-8) instead of its generic
   message, with the Airflow and local executors.
 
+### Fixed
+
+- Downloaded Airflow logs include the level, the exception and its stack trace.
+
 ## [2.2.0]
 
 Changes since [2.1.0].

@@ -1,16 +1,30 @@
+import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import List, Optional, Tuple, Union
+from typing import Any, List, Tuple
 
 from airflow_client.client.exceptions import NotFoundException
-from airflow_client.client.models.structured_log_message import StructuredLogMessage
 from airflow_client.client.models.task_instance_collection_response import (
     TaskInstanceCollectionResponse,
 )
 from airflow_client.client.models.task_instance_response import TaskInstanceResponse
-from airflow_client.client.models.task_instances_log_response import TaskInstancesLogResponse
 from fastapi import HTTPException
 
 from .airflow_client import get_task_instance_api
+
+
+def _format_log_entry(entry: str | dict[str, Any]) -> str:
+    if isinstance(entry, str):
+        return entry
+    level = f"{entry['level'].upper()} - " if entry.get("level") else ""
+    timestamp = f"[{entry['timestamp']}] " if entry.get("timestamp") else ""
+    lines = [f"{timestamp}{level}{entry.get('event', '')}"]
+    for error in entry.get("error_detail") or []:
+        lines.append(f"{error['exc_type']}: {error['exc_value']}")
+        lines.extend(
+            f'  File "{frame["filename"]}", line {frame["lineno"]}, in {frame["name"]}'
+            for frame in error.get("frames") or []
+        )
+    return "\n".join(lines)
 
 
 def generate_failed_dag_run_logs(dag_id: str, dag_run_id: str) -> str:
@@ -25,41 +39,24 @@ def generate_failed_dag_run_logs(dag_id: str, dag_run_id: str) -> str:
 
         def fetch_log(
             task_instance: TaskInstanceResponse,
-        ) -> Tuple[TaskInstanceResponse, TaskInstancesLogResponse]:
-            dag_run_logs: TaskInstancesLogResponse = get_task_instance_api().get_log(
+        ) -> Tuple[TaskInstanceResponse, list[str | dict[str, Any]]]:
+            # The client model drops the extra fields (level, error_detail): read the raw JSON
+            response = get_task_instance_api().get_log_with_http_info(
                 dag_id=dag_id,
                 dag_run_id=dag_run_id,
                 task_id=task_instance.task_id,
                 try_number=task_instance.try_number,
                 full_content=True,
             )
-            return (task_instance, dag_run_logs)
+            return (task_instance, json.loads(response.raw_data)["content"])
 
         with ThreadPoolExecutor() as executor:
             future_to_task = {executor.submit(fetch_log, ti): ti for ti in task_instances}
             for future in as_completed(future_to_task):
-                task_instance, dag_run_logs = future.result()
-                log_entries: Optional[Union[List[str], List[StructuredLogMessage]]] = (
-                    dag_run_logs.content.actual_instance
-                )
-                if log_entries is None:
-                    continue
-                formatted_lines: List[str] = []
-                for entry in log_entries:
-                    if isinstance(entry, str):
-                        formatted_lines.append(entry)
-                    else:
-                        # entry is StructuredLogMessage or similar
-                        event = str(getattr(entry, "event", ""))
-                        timestamp = getattr(entry, "timestamp", None)
-                        if timestamp:
-                            timestamp_str = timestamp.isoformat()
-                            formatted_lines.append(f"[{timestamp_str}] {event}")
-                        else:
-                            formatted_lines.append(event)
+                task_instance, log_entries = future.result()
                 all_logs.append(
                     f"--- Logs for task: {task_instance.task_id} (try: {task_instance.try_number}) ---\n"
-                    + "\n".join(formatted_lines)
+                    + "\n".join(_format_log_entry(entry) for entry in log_entries)
                 )
         return "\n\n".join(all_logs)
     except NotFoundException:
