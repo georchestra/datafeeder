@@ -10,6 +10,16 @@
 - The import wizard says why a JSON source was rejected (not tabular, not UTF-8) instead of its generic
   message, with the Airflow and local executors.
 
+### Changed
+
+- Airflow bumped to 3.4.1, along with its Python client.
+
+### Fixed
+
+- Overlapping transformations no longer fail with `tuple concurrently updated`: the cast functions are
+  created once by an Alembic migration, so the backend must be upgraded before Airflow.
+- Downloaded Airflow logs include the level, the exception and its stack trace.
+
 ## [2.2.0]
 
 Changes since [2.1.0].

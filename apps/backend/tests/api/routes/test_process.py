@@ -167,13 +167,12 @@ def _make_mock_geoserver() -> AsyncMock:
     return geoserver
 
 
-@pytest.mark.asyncio
 class TestDagSuccessCallbackRevisionDate:
     """Tests for the revision date update logic in dag_success_callback."""
 
     @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
     @patch("src.api.routes.ingestion.process.create_schema")
-    async def test_calls_update_revision_date_when_metadata_id_set(
+    def test_calls_update_revision_date_when_metadata_id_set(
         self,
         mock_create_schema: MagicMock,
         _mock_read_table_extent: MagicMock,
@@ -187,7 +186,7 @@ class TestDagSuccessCallbackRevisionDate:
 
         geoserver = _make_mock_geoserver()
         geoserver.build_layer_urls_for_metadata.return_value = ["test_handle"]
-        await dag_success_callback(
+        dag_success_callback(
             datafeeder_session=_make_mock_session(link),
             geoserver_service=geoserver,
             metadata_service=mock_metadata_service,
@@ -207,7 +206,7 @@ class TestDagSuccessCallbackRevisionDate:
 
     @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
     @patch("src.api.routes.ingestion.process.create_schema")
-    async def test_skips_update_when_metadata_id_is_none(
+    def test_skips_update_when_metadata_id_is_none(
         self,
         mock_create_schema: MagicMock,
         _mock_read_table_extent: MagicMock,
@@ -222,7 +221,7 @@ class TestDagSuccessCallbackRevisionDate:
         )
         mock_metadata_service = MagicMock()
 
-        await dag_success_callback(
+        dag_success_callback(
             datafeeder_session=_make_mock_session(link),
             geoserver_service=_make_mock_geoserver(),
             metadata_service=mock_metadata_service,
@@ -235,7 +234,7 @@ class TestDagSuccessCallbackRevisionDate:
 
     @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
     @patch("src.api.routes.ingestion.process.create_schema")
-    async def test_soft_failure_does_not_raise(
+    def test_soft_failure_does_not_raise(
         self,
         mock_create_schema: MagicMock,
         _mock_read_table_extent: MagicMock,
@@ -248,7 +247,7 @@ class TestDagSuccessCallbackRevisionDate:
         )
 
         # Should not raise
-        await dag_success_callback(
+        dag_success_callback(
             datafeeder_session=_make_mock_session(link),
             geoserver_service=_make_mock_geoserver(),
             metadata_service=mock_metadata_service,
@@ -258,14 +257,13 @@ class TestDagSuccessCallbackRevisionDate:
         )
 
 
-@pytest.mark.asyncio
 class TestCallbacksTargetSchema:
     """Scheduled runs call back without target_schema: it is derived from the dataset org."""
 
     @pytest.mark.parametrize(("use_org_schema", "expected"), [(True, "testorg"), (False, "data")])
     @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
     @patch("src.api.routes.ingestion.process.create_schema")
-    async def test_success_callback_derives_schema(
+    def test_success_callback_derives_schema(
         self,
         mock_create_schema: MagicMock,
         _mock_read_table_extent: MagicMock,
@@ -277,7 +275,7 @@ class TestCallbacksTargetSchema:
 
         with patch("src.core.config.get_settings") as mock_settings:
             mock_settings.return_value.USE_ORG_SCHEMA = use_org_schema
-            await dag_success_callback(
+            dag_success_callback(
                 datafeeder_session=_make_mock_session(link),
                 geoserver_service=geoserver,
                 metadata_service=MagicMock(),
@@ -290,9 +288,7 @@ class TestCallbacksTargetSchema:
         assert geoserver.create_workspace.call_args.kwargs["pg_schema"] == expected
 
     @patch("src.api.routes.ingestion.process.Table")
-    async def test_failure_callback_drops_table_in_org_schema(
-        self, mock_table_cls: MagicMock
-    ) -> None:
+    def test_failure_callback_drops_table_in_org_schema(self, mock_table_cls: MagicMock) -> None:
         link = _make_integrity_link_with_metadata()
 
         with (
@@ -300,7 +296,7 @@ class TestCallbacksTargetSchema:
             patch("src.api.routes.ingestion.process.MetaData") as mock_metadata_cls,
         ):
             mock_settings.return_value.USE_ORG_SCHEMA = True
-            await dag_failure_callback(
+            dag_failure_callback(
                 data_session=MagicMock(),
                 datafeeder_session=_make_mock_session(link),
                 integrity_link_id=str(link.id),
@@ -315,13 +311,13 @@ class TestCallbacksTargetSchema:
         mock_table_cls.return_value.drop.assert_called_once()
 
     @patch("src.api.routes.ingestion.process.Table")
-    async def test_failure_callback_keeps_table_of_ingested_dataset(
+    def test_failure_callback_keeps_table_of_ingested_dataset(
         self, mock_table_cls: MagicMock
     ) -> None:
         link = _make_integrity_link_with_metadata()
         link.last_retrieval_timestamp = datetime.now(timezone.utc)
 
-        await dag_failure_callback(
+        dag_failure_callback(
             data_session=MagicMock(),
             datafeeder_session=_make_mock_session(link),
             integrity_link_id=str(link.id),
@@ -335,20 +331,19 @@ class TestCallbacksTargetSchema:
         mock_table_cls.return_value.drop.assert_not_called()
 
 
-@pytest.mark.asyncio
 class TestCallbacksRecordLastRunStatus:
     """Both callbacks record the outcome of the run, for the dashboard."""
 
     @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
     @patch("src.api.routes.ingestion.process.create_schema")
-    async def test_success_callback_records_success(
+    def test_success_callback_records_success(
         self, _mock_create_schema: MagicMock, _mock_read_table_extent: MagicMock
     ) -> None:
         link = _make_integrity_link_with_metadata()
         link.last_run_status = LastRunStatus.FAILED
         session = _make_mock_session(link)
 
-        await dag_success_callback(
+        dag_success_callback(
             datafeeder_session=session,
             geoserver_service=_make_mock_geoserver(),
             metadata_service=MagicMock(),
@@ -361,12 +356,12 @@ class TestCallbacksRecordLastRunStatus:
         session.commit.assert_called()
 
     @patch("src.api.routes.ingestion.process.Table")
-    async def test_failure_callback_records_failure(self, _mock_table_cls: MagicMock) -> None:
+    def test_failure_callback_records_failure(self, _mock_table_cls: MagicMock) -> None:
         link = _make_integrity_link_with_metadata()
         link.last_run_status = LastRunStatus.SUCCESS
         session = _make_mock_session(link)
 
-        await dag_failure_callback(
+        dag_failure_callback(
             data_session=MagicMock(),
             datafeeder_session=session,
             integrity_link_id=str(link.id),

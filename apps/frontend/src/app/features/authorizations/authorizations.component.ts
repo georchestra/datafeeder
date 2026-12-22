@@ -9,6 +9,7 @@ import {
 } from '@angular/core'
 import { TranslatePipe } from '@ngx-translate/core'
 import { Api } from '../../core/api/api'
+import { ApiCacheStore } from '../../core/stores/api-cache.store'
 import {
   deleteIntegrityLinkRuleIngestionIntegrityLinkIntegrityLinkIdRulesRuleIdDelete,
   listGroupsDataGroupsGet,
@@ -60,6 +61,7 @@ marker('i18nerror.publish.geoserver')
 })
 export class AuthorizationsComponent implements OnInit {
   private api = inject(Api)
+  private apiCache = inject(ApiCacheStore)
   readonly store = inject(IntegrityLinkStore)
   private operationToastStore = inject(OperationToastStore)
 
@@ -247,7 +249,7 @@ export class AuthorizationsComponent implements OnInit {
 
   private async loadGeonetworkGroups(): Promise<void> {
     try {
-      const groups = await this.api.invoke(listGroupsMetadataGroupsGet)
+      const groups = await this.apiCache.get(listGroupsMetadataGroupsGet)
       this.geonetworkGroups.set(groups)
     } catch (error) {
       console.error('Failed to load GeoNetwork groups:', error)
@@ -256,7 +258,7 @@ export class AuthorizationsComponent implements OnInit {
 
   private async loadGeoserverGroups(): Promise<void> {
     try {
-      const groups = await this.api.invoke(listGroupsDataGroupsGet)
+      const groups = await this.apiCache.get(listGroupsDataGroupsGet)
       this.geoserverGroups.set(groups)
     } catch (error) {
       console.error('Failed to load GeoServer groups:', error)

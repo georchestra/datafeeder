@@ -1,3 +1,4 @@
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,22 +13,6 @@ class DummyTaskInstance:
         self.try_number = try_number
 
 
-class DummyLogEntry:
-    def __init__(self, event: str, timestamp: str | None = None):
-        self.event = event
-        self.timestamp = timestamp
-
-
-class DummyLogContent:
-    def __init__(self, actual_instance: list[DummyLogEntry]):
-        self.actual_instance = actual_instance
-
-
-class DummyDagRunLogs:
-    def __init__(self, content: DummyLogContent):
-        self.content = content
-
-
 class DummyTaskInstances:
     def __init__(self, task_instances: list[DummyTaskInstance]):
         self.task_instances = task_instances
@@ -37,21 +22,41 @@ class DummyTaskInstances:
 def test_generate_failed_dag_run_logs_success(mock_get_task_instance_api: MagicMock):
     # Setup dummy data
     task_instance = DummyTaskInstance("task1", 1)
-    log_entry1 = DummyLogEntry("event1", timestamp=None)
-    log_entry2 = DummyLogEntry("event2", timestamp=None)
-    dummy_logs = DummyDagRunLogs(DummyLogContent([log_entry1, log_entry2]))
+    content = [
+        "raw line",
+        {"event": "event1"},
+        {
+            "event": "Task failed with exception",
+            "timestamp": "2026-12-22T04:01:23Z",
+            "level": "error",
+            "error_detail": [
+                {
+                    "exc_type": "InternalError_",
+                    "exc_value": "tuple concurrently updated",
+                    "frames": [{"filename": "dag.py", "lineno": 161, "name": "run"}],
+                }
+            ],
+        },
+    ]
     dummy_task_instances = DummyTaskInstances([task_instance])
 
     # Mock API methods
     mock_api = MagicMock()
     mock_api.get_task_instances.return_value = dummy_task_instances
-    mock_api.get_log.return_value = dummy_logs
+    mock_api.get_log_with_http_info.return_value.raw_data = json.dumps(
+        {"content": content}
+    ).encode()
     mock_get_task_instance_api.return_value = mock_api
 
     result = generate_failed_dag_run_logs("dag1", "run1")
-    assert "--- Logs for task: task1 (try: 1) ---" in result
-    assert "event1" in result
-    assert "event2" in result
+    assert result == (
+        "--- Logs for task: task1 (try: 1) ---\n"
+        "raw line\n"
+        "event1\n"
+        "[2026-12-22T04:01:23Z] ERROR - Task failed with exception\n"
+        "InternalError_: tuple concurrently updated\n"
+        '  File "dag.py", line 161, in run'
+    )
 
 
 @patch("src.services.airflow_logs.get_task_instance_api")

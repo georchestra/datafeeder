@@ -36,3 +36,4 @@ them once before the first install:
 | Airflow metadata DB (only if `airflow.postgresql.enabled: false`) | [`docker/datadir/database/140-airflow.sql`](https://github.com/georchestra/datafeeder/blob/main/docker/datadir/database/140-airflow.sql) | `airflow` schema |
 
 After that, `alembic upgrade head` runs on every backend start and applies subsequent changes.
+It also creates the `public.datafeeder_to_*` cast functions in the Data DB, which must therefore be reachable at that time.

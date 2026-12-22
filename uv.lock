@@ -144,16 +144,16 @@ wheels = [
 
 [[package]]
 name = "apache-airflow-client"
-version = "3.3.2"
+version = "3.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "python-dateutil" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/ae/0c5781f0aba5d5e12b3bdc02ec5fa2bb5950e25bb6cfe5ee961042aabebd/apache_airflow_client-3.3.2.tar.gz", hash = "sha256:e9bb8de3717bb3a62a2efa4d31458b35683d775e91c5667f8697df7847baeb49", size = 287183, upload-time = "2026-09-21T14:15:38.244Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/ef/664e2a53c5a14f276a3cafb2a7ac4a473f55fa24d272eb84aec2cafcb483/apache_airflow_client-3.4.1.tar.gz", hash = "sha256:6f0e238ad6fcb563dfc1cd008eaff4e7d48bb7cd313d9986789df46ea824429c", size = 346856, upload-time = "2026-12-17T15:25:53.469Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/0e/013342081123c855420210ace6a76252e2d8e6abeb8ab1e8066ce8fdcd0a/apache_airflow_client-3.3.2-py3-none-any.whl", hash = "sha256:5d5c591b10d579b9382cfa04d2b5b9cc43a47cf51dac560d4efb6ddc092f4593", size = 569666, upload-time = "2026-09-21T14:15:32.924Z" },
+    { url = "https://files.pythonhosted.org/packages/85/7a/1a955e89bf660007372b7263abdcef761d03dd073b5fe25719d13c340265/apache_airflow_client-3.4.1-py3-none-any.whl", hash = "sha256:41c4ba4779fd4ce90fa5ecdd302c3f5c8aaa0056968ac8b88749149e3f501a85", size = 684665, upload-time = "2026-12-17T15:25:51.372Z" },
 ]
 
 [[package]]
@@ -617,7 +617,7 @@ dev = [
 requires-dist = [
     { name = "ai", extras = ["phoenix", "ollama", "openrouter"], editable = "libs/ai" },
     { name = "alembic", specifier = "==1.18.4" },
-    { name = "apache-airflow-client", specifier = "==3.3.2" },
+    { name = "apache-airflow-client", specifier = "==3.4.1" },
     { name = "celery", extras = ["redis"], specifier = "==5.7.0" },
     { name = "data-manipulation", editable = "libs/data_manipulation" },
     { name = "fastapi", extras = ["standard"], specifier = "==0.136.1" },
