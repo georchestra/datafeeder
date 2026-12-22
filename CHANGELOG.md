@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- Overlapping transformations no longer fail with `tuple concurrently updated`: the cast functions are
+  created once by an Alembic migration, so the backend must be upgraded before Airflow.
 - Downloaded Airflow logs include the level, the exception and its stack trace.
 
 ## [2.2.0]

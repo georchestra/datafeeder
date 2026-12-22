@@ -44,7 +44,7 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.expression import FromClause
 
@@ -69,11 +69,6 @@ configure_logging(logger)
 
 DEFAULT_SRID = 4326
 DEFAULT_CRS = f"EPSG:{DEFAULT_SRID}"
-
-# Boolean string tokens, matched case-insensitively (mirror of the former
-# pandas-based parser so text-encoded booleans cast identically).
-_BOOL_TRUE = ("true", "1", "yes", "on", "t", "y")
-_BOOL_FALSE = ("false", "0", "no", "off", "f", "n")
 
 _EPSG_RE = re.compile(r"(?:EPSG:)?(\d{4,6})$", re.IGNORECASE)
 
@@ -108,57 +103,6 @@ class TransformationQuery:
     select: Select[Any]
     geom_column: str | None
     property_columns: list[str] = field(default_factory=list)
-
-
-# --------------------------------------------------------------------------- #
-# Safe-cast helper functions (installed idempotently in the database)
-# --------------------------------------------------------------------------- #
-
-_bool_true_sql = ", ".join(f"'{v}'" for v in _BOOL_TRUE)
-_bool_false_sql = ", ".join(f"'{v}'" for v in _BOOL_FALSE)
-
-# Each function coerces invalid input to NULL, matching the previous
-# pandas ``errors="coerce"`` behaviour.  Marked IMMUTABLE since the mapping is
-# deterministic.
-_CAST_HELPER_DDL = f"""
-CREATE OR REPLACE FUNCTION public.datafeeder_to_numeric(v text)
-RETURNS double precision AS $$
-BEGIN
-    RETURN v::double precision;
-EXCEPTION WHEN others THEN
-    RETURN NULL;
-END;
-$$ LANGUAGE plpgsql IMMUTABLE;
-
-CREATE OR REPLACE FUNCTION public.datafeeder_to_date(v text)
-RETURNS timestamp without time zone AS $$
-BEGIN
-    RETURN v::timestamp without time zone;
-EXCEPTION WHEN others THEN
-    RETURN NULL;
-END;
-$$ LANGUAGE plpgsql IMMUTABLE;
-
-CREATE OR REPLACE FUNCTION public.datafeeder_to_bool(v text)
-RETURNS boolean AS $$
-DECLARE
-    s text := lower(trim(v));
-BEGIN
-    IF s IN ({_bool_true_sql}) THEN
-        RETURN true;
-    ELSIF s IN ({_bool_false_sql}) THEN
-        RETURN false;
-    ELSE
-        RETURN NULL;
-    END IF;
-END;
-$$ LANGUAGE plpgsql IMMUTABLE;
-"""
-
-
-def ensure_cast_helpers(conn: Connection) -> None:
-    """Create the idempotent safe-cast SQL helper functions if missing."""
-    conn.execute(text(_CAST_HELPER_DDL))
 
 
 def _cast_expr(col: ColumnElement[Any], cast_type: CastType) -> ColumnElement[Any]:
@@ -438,7 +382,6 @@ def transform_staging_to_final(
     ctas = f'CREATE TABLE "{final_schema}"."{final_table}" AS {compiled.string}'
 
     with engine.connect() as conn:
-        ensure_cast_helpers(conn)
         # Replace semantics: CREATE TABLE AS requires the target not to exist.
         conn.execute(text(f'DROP TABLE IF EXISTS "{final_schema}"."{final_table}"'))
         # exec_driver_sql passes the DBAPI-paramstyle SQL + params straight
@@ -575,7 +518,6 @@ def read_transformed_preview(
     features: list[dict[str, Any]] = []
 
     with engine.connect() as conn:
-        ensure_cast_helpers(conn)
         result = conn.execute(stmt)
         for mapping in result.mappings():
             record = dict(mapping)
