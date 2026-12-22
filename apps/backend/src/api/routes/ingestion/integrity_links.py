@@ -199,7 +199,10 @@ def list_integrity_links(
     ] = None,
     last_run_status: Annotated[
         list[LastRunStatus] | None,
-        Query(description="Filter by outcome of the last finished ingestion run"),
+        Query(
+            description="Filter by outcome of the last finished ingestion run; "
+            "success also matches links never ingested"
+        ),
     ] = None,
     sort_by: Annotated[
         IntegrityLinkSortField, Query(description="Column to sort by")
@@ -224,7 +227,8 @@ def list_integrity_links(
         access: Public access levels to include (OR'd together)
         recurrence: Recurrence presets to include (OR'd together)
         reference: Reference dataset flags to include (OR'd together)
-        last_run_status: Outcomes of the last finished ingestion run to include (OR'd together)
+        last_run_status: Outcomes of the last finished ingestion run to include (OR'd together);
+            SUCCESS also includes links never ingested (no status)
         sort_by: Column to sort by (title is case-insensitive)
         sort_order: Sort direction
 
@@ -265,7 +269,12 @@ def list_integrity_links(
     if reference:
         query = query.where(col(IntegrityLink.is_reference_dataset).in_(reference))
     if last_run_status:
-        query = query.where(col(IntegrityLink.last_run_status).in_(last_run_status))
+        status = col(IntegrityLink.last_run_status)
+        status_conditions = [status.in_(last_run_status)]
+        # A link never ingested (e.g. direct access) has no status: it counts as successful.
+        if LastRunStatus.SUCCESS in last_run_status:
+            status_conditions.append(status.is_(None))
+        query = query.where(or_(*status_conditions))
 
     base_query = query.order_by(*_order_by(sort_by, sort_order))
 
