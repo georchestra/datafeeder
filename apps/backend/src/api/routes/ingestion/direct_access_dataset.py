@@ -101,15 +101,9 @@ async def create_direct_access_dataset(
         existing, _ = load_authorized_integrity_link(
             str(request.integrity_link_id), AccessLevel.OWNER_ONLY, geo_ctx, session, group_ids
         )
-        # A direct access dataset without layer is a switch that failed at publication
-        if existing.data_id and existing.source_import_type in (
-            ImportType.PREFILLED,
-            ImportType.DIRECT_ACCESS,
-        ):
-            raise HTTPException(status_code=422, detail="Dataset without copied data")
-    # A processed dataset keeps the name of its layer, deleted before publication,
+    # A dataset keeps the name of its layer, deleted before publication,
     # so that its service URLs and record links stay the same
-    old_layer = existing.final_table_name if existing else None
+    old_layer = parts[1] if existing and (parts := existing.parse_data_id()) else None
 
     db = _get_direct_access_database(request.db_key, geo_ctx)
     schema, table = request.schema_name, request.table_name

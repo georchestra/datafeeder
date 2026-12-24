@@ -115,6 +115,7 @@ async def publish_data_db_table(
     final_table_name: str,
     target_schema: str,
     extent: TableExtent,
+    layer_name: str | None = None,
 ) -> None:
     """Publish a final table of the data database in the {workspace}_ds datastore, and set data_id.
 
@@ -130,4 +131,5 @@ async def publish_data_db_table(
         datastore_name=f"{workspace_name}_ds",
         pg_schema=target_schema,
         jndi_reference=DATA_JNDI_REFERENCE,
+        layer_name=layer_name,
     )

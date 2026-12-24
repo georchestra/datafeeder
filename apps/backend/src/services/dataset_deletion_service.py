@@ -98,14 +98,16 @@ class DatasetDeletionService:
         # Step 2: Delete GeoServer layer and its ACL rules (best-effort),
         # first for datasets ingested into a final table
         if delete_layer and integrity_link.final_table_name:
+            parts = integrity_link.parse_data_id()
+            layer_name = parts[1] if parts else integrity_link.final_table_name
             self.geoserver_service.delete_layer(
                 workspace_name=workspace_name,
                 datastore_name=datastore_name,
-                layer_name=integrity_link.final_table_name,
+                layer_name=layer_name,
             )
             self.geoserver_service.delete_layer_acl(
                 workspace_name=workspace_name,
-                layer_name=integrity_link.final_table_name,
+                layer_name=layer_name,
             )
             # Step 3: Drop final data table (best-effort), once its layer is gone
             self._drop_table_safe(get_data_schema(workspace_name), integrity_link.final_table_name)
