@@ -15,11 +15,13 @@ ARG GDAL_VERSION=3.13.3
 FROM mambaorg/micromamba:${MICROMAMBA_VERSION} AS gdal
 ARG GDAL_VERSION
 USER root
+# json-c 0.19 makes ogr2ogr use ~26x the size of a GeoJSON file in memory
 RUN micromamba create -y -q -p /opt/gdal -c conda-forge --override-channels \
       "libgdal-core=${GDAL_VERSION}" \
       "libgdal-pg=${GDAL_VERSION}" \
       "libgdal-arrow-parquet=${GDAL_VERSION}" \
       jq \
+      "json-c<0.19" \
  && micromamba clean -a -y -q
 
 # ============================================================================
