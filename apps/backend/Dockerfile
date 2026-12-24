@@ -67,16 +67,9 @@ CMD ["sh", "-c", "uv run alembic upgrade head && exec uv run uvicorn src.main:ap
 # ============================================================================
 # Production stage: Minimal image without dev dependencies
 # ============================================================================
-FROM base AS production
+FROM base AS production-build
 
 WORKDIR /app
-
-# Create non-root user
-ARG UID=10000
-ARG GID=10001
-RUN addgroup --gid ${GID} georchestra_user && \
-    adduser georchestra_user --uid ${UID} --disabled-password --home /app \
-        --shell /bin/sh --ingroup georchestra_user
 
 # Copy workspace configuration and libs
 COPY pyproject.toml uv.lock ./
@@ -88,7 +81,16 @@ COPY apps/backend ./apps/backend
 # Install all workspace members (backend and its dependencies) without dev dependencies
 RUN uv sync --no-dev --package datafeeder-backend
 
-RUN chown -R georchestra_user:georchestra_user /app
+FROM python:3.13-slim AS production
+
+# Create non-root user
+ARG UID=10000
+ARG GID=10001
+RUN addgroup --gid ${GID} georchestra_user && \
+    adduser georchestra_user --uid ${UID} --disabled-password --home /app \
+        --shell /bin/sh --ingroup georchestra_user
+
+COPY --from=production-build --chown=georchestra_user:georchestra_user /app /app
 USER georchestra_user
 
 WORKDIR /app/apps/backend
