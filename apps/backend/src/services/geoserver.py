@@ -171,6 +171,7 @@ class GeoServerService:
         is_geographic: bool = True,
         bbox: dict[str, float] = {"minx": -1.0, "miny": -1.0, "maxx": 0.0, "maxy": 0.0},
         metadata_links: list[MetadataLink] | None = None,
+        layer_name: str | None = None,
     ) -> LayerCreationResult:
         """
         Create a WFS and WMS layer from a database table.
@@ -183,6 +184,7 @@ class GeoServerService:
             abstract: Layer description/abstract
             epsg: EPSG code for the coordinate reference system (defaults to 4326)
             is_geographic: Whether the data has valid geometry (defaults to True)
+            layer_name: Name of the layer (defaults to table_name)
 
         Returns:
             LayerCreationResult: Response with layer information including WMS and WFS URLs
@@ -202,12 +204,13 @@ class GeoServerService:
             is_geographic=is_geographic,
             bbox=bbox,
             metadata_links=metadata_links,
+            layer_name=layer_name,
         )
 
         # Build service URLs using build_layer_urls
         urls = self.build_layer_urls(
             workspace_name=workspace_name,
-            table_name=table_name,
+            table_name=layer_name or table_name,
             is_geographic=is_geographic,
         )
 

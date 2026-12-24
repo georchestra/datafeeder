@@ -62,10 +62,13 @@ export class DataSourceDbComponent {
   sourceDatabases = input<SourceDatabaseSummary[] | null>(null)
   sourceSchemas = input<SourceSchema[]>([])
   initialValue = input<DbData | null>(null)
+  // Title of the dataset switched to direct access
+  defaultTitle = input('')
   dbDataChanged = output<DbData>()
 
   formData = linkedSignal<DbData>(() => ({
     ...EMPTY,
+    title: this.defaultTitle(),
     ...this.initialValue()
   }))
 
@@ -104,15 +107,20 @@ export class DataSourceDbComponent {
   select(key: string): void {
     const schema =
       this.sourceDatabases()?.find((db) => db.key === key)?.schema_name ?? ''
-    this.formData.set({ ...EMPTY, key, schema })
+    this.formData.set({ ...EMPTY, key, schema, title: this.defaultTitle() })
   }
 
   selectSchema(schema: string): void {
-    this.formData.update((d) => ({ ...d, schema, table: '', title: '' }))
+    this.formData.update((d) => ({
+      ...d,
+      schema,
+      table: '',
+      title: this.defaultTitle()
+    }))
   }
 
   selectTable(table: string): void {
-    this.formData.update((d) => ({ ...d, table, title: '' }))
+    this.formData.update((d) => ({ ...d, table, title: this.defaultTitle() }))
   }
 
   setTitle(title: string): void {

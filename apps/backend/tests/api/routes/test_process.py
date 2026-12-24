@@ -256,6 +256,35 @@ class TestDagSuccessCallbackRevisionDate:
             target_schema="target_schema",
         )
 
+    @pytest.mark.parametrize("ingested", [False, True])
+    @patch("src.api.routes.ingestion.process.read_table_extent", return_value=TableExtent())
+    @patch("src.api.routes.ingestion.process.create_schema")
+    def test_keeps_the_layer_name_of_the_previous_source(
+        self,
+        _mock_create_schema: MagicMock,
+        _mock_read_table_extent: MagicMock,
+        ingested: bool,
+    ) -> None:
+        """A dataset switched from a direct access or prefilled source replaces its layer."""
+        link = _make_integrity_link_with_metadata()
+        link.data_id = "testorg:old_layer"
+        link.last_retrieval_timestamp = datetime.now(timezone.utc) if ingested else None
+        geoserver = _make_mock_geoserver()
+        geoserver.delete_workspace_layer = MagicMock()
+
+        dag_success_callback(
+            datafeeder_session=_make_mock_session(link),
+            geoserver_service=geoserver,
+            metadata_service=MagicMock(),
+            integrity_link_id=str(link.id),
+            final_table_name="final_test",
+            target_schema="target_schema",
+        )
+
+        assert geoserver.delete_workspace_layer.called is not ingested
+        assert geoserver.create_layer.call_args.kwargs["layer_name"] == "old_layer"
+        assert geoserver.build_layer_urls_for_metadata.call_args.kwargs["table_name"] == "old_layer"
+
 
 class TestCallbacksTargetSchema:
     """Scheduled runs call back without target_schema: it is derived from the dataset org."""

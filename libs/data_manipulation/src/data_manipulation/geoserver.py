@@ -98,6 +98,7 @@ def create_layer(
     is_geographic: bool = True,
     bbox: dict[str, float] | None = None,
     metadata_links: list[MetadataLink] | None = None,
+    layer_name: str | None = None,
 ) -> None:
     """
     Create a feature type (layer) in GeoServer from a database table.
@@ -113,6 +114,7 @@ def create_layer(
         is_geographic: Whether the data has valid geometry (defaults to True)
                        If False, *bbox* is ignored and a placeholder extent is sent
         bbox: Extent of the data in *epsg*. Ignored when is_geographic is False.
+        layer_name: Name of the layer (defaults to table_name)
 
     Raises:
         Exception: If the table doesn't exist in the database or GeoServer fails to create the layer
@@ -120,6 +122,7 @@ def create_layer(
     # Sanitize names
     workspace_name = sanitize_name(workspace_name)
     table_name = sanitize_name(table_name)
+    layer_name = sanitize_name(layer_name) if layer_name else table_name
 
     # Default datastore_name to workspace_name_ds if not provided
     if datastore_name is None:
@@ -141,7 +144,7 @@ def create_layer(
         lat_lon_bounding_box = _get_ll_bbox_from_native_bbox(effective_bbox, epsg)
 
         feature_type = FeatureType(
-            name=table_name,
+            name=layer_name,
             native_name=table_name,
             workspace_name=workspace_name,
             store_name=datastore_name,
@@ -168,12 +171,12 @@ def create_layer(
             geoserver.get_feature_type(
                 workspace_name=workspace_name,
                 datastore_name=datastore_name,
-                feature_type_name=table_name,
+                feature_type_name=layer_name,
             )
             return
         except Exception:
             raise Exception(
-                f"Failed to create layer '{table_name}' in GeoServer. Error: {error_msg}"
+                f"Failed to create layer '{layer_name}' in GeoServer. Error: {error_msg}"
             ) from e
 
 

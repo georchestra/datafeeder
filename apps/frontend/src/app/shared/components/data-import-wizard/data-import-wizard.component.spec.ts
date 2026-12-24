@@ -322,7 +322,8 @@ describe('DataImportWizardComponent', () => {
       db_key: 'BAN',
       schema_name: 'geo',
       table_name: 'rivers',
-      title: 'Rivers'
+      title: 'Rivers',
+      integrity_link_id: null
     })
     req.flush({ id: 'link-1' })
     await promise

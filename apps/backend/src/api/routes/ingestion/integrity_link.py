@@ -119,8 +119,8 @@ def _sync_metadata_sharing(
 def _resolve_gs_layer(integrity_link: IntegrityLink) -> tuple[str, str | None]:
     """Return the (workspace, layer) targeted on GeoServer by an IntegrityLink.
 
-    PREFILLED and DIRECT_ACCESS datasets reference their layer through data_id
-    ('workspace:layer'); the others use their organization and final_table_name.
+    Datasets reference their layer through data_id ('workspace:layer'), else through their
+    organization and final_table_name.
 
     Returns:
         (workspace, layer) with a lowercased workspace (and layer, from data_id);
@@ -128,9 +128,8 @@ def _resolve_gs_layer(integrity_link: IntegrityLink) -> tuple[str, str | None]:
     """
     workspace = integrity_link.integrity_organization.lower()
     layer_name = integrity_link.final_table_name
-    if integrity_link.source_import_type in (ImportType.PREFILLED, ImportType.DIRECT_ACCESS):
-        if parts := integrity_link.parse_data_id():
-            workspace, layer_name = parts[0].lower(), parts[1].lower()
+    if parts := integrity_link.parse_data_id():
+        workspace, layer_name = parts[0].lower(), parts[1].lower()
     return workspace, layer_name
 
 

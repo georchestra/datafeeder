@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from data_manipulation.database import read_table_extent, schema_exists, table_exists
 from data_manipulation.utils import build_db_uri, sanitize_name
 from fastapi import APIRouter, HTTPException
@@ -9,13 +11,19 @@ from src.api.deps import (
     DatafeederSessionDep,
     GeorchestraContextDep,
     GeoServerServiceDep,
+    GroupIdsDep,
     MetadataServiceDep,
+)
+from src.api.routes.ingestion.integrity_link_admin import (
+    _sync_data_sharing_safe,  # pyright: ignore[reportPrivateUsage]
 )
 from src.core.config import DirectAccessSourceDatabase, get_settings
 from src.core.db import get_source_engine
 from src.core.logging import get_logger
+from src.core.security import AccessLevel, load_authorized_integrity_link
 from src.models.data_import import ImportType, IntegrityLinkResponse
 from src.models.integrity_link import IntegrityLink
+from src.services.dataset_deletion_service import DatasetDeletionService
 from src.services.georchestra import GeorchestraContext
 from src.services.layer_publication import direct_access_datastore_name, publish_table
 from src.services.metadata_publication import publish_new_record
@@ -29,6 +37,29 @@ class CreateDirectAccessDatasetRequest(BaseModel):
     schema_name: str = Field(min_length=1)
     table_name: str = Field(min_length=1)
     title: str | None = None
+    integrity_link_id: UUID | None = Field(
+        default=None,
+        description="Dataset switched to direct access: its copied data is replaced by the table, "
+        "keeping its link, record and rules",
+    )
+
+
+# Fields of a copied source, staging or processing, cleared when switching to direct access
+_COPIED_SOURCE_FIELDS = (
+    "data_id",
+    "source_file_name",
+    "source_file_type",
+    "source_layer",
+    "source_protocol",
+    "source_username",
+    "source_password_encrypted",
+    "integrity_transformation",
+    "staging_table_name",
+    "staging_retrieve_time",
+    "final_table_name",
+    "last_retrieval_timestamp",
+    "schedule",
+)
 
 
 def _get_direct_access_database(
@@ -51,17 +82,29 @@ def _get_direct_access_database(
         "Publish a table of a direct_access source database in place, without copy: "
         "creates the integrity link, its GeoNetwork metadata record and its GeoServer layer, "
         "in a datastore of the organization workspace reading the table schema through the "
-        "database JNDI reference. No staging or processing DAG is triggered."
+        "database JNDI reference. No staging or processing DAG is triggered. With "
+        "integrity_link_id, the dataset switches to direct access instead: its processing DAG, "
+        "layer and tables are deleted and its record layer links point to the new layer."
     ),
 )
 async def create_direct_access_dataset(
     request: CreateDirectAccessDatasetRequest,
     session: DatafeederSessionDep,
     geo_ctx: GeorchestraContextDep,
+    group_ids: GroupIdsDep,
     geoserver_service: GeoServerServiceDep,
     metadata_service: MetadataServiceDep,
     console_service: ConsoleServiceDep,
 ) -> IntegrityLinkResponse:
+    existing = None
+    if request.integrity_link_id:
+        existing, _ = load_authorized_integrity_link(
+            str(request.integrity_link_id), AccessLevel.OWNER_ONLY, geo_ctx, session, group_ids
+        )
+    # A dataset keeps the name of its layer, deleted before publication,
+    # so that its service URLs and record links stay the same
+    old_layer = parts[1] if existing and (parts := existing.parse_data_id()) else None
+
     db = _get_direct_access_database(request.db_key, geo_ctx)
     schema, table = request.schema_name, request.table_name
 
@@ -101,7 +144,7 @@ async def create_direct_access_dataset(
         raise HTTPException(status_code=409, detail="i18nerror.directAccess.tableAlreadyPublished")
 
     # Layer names are unique per workspace: another store may already publish this name
-    if geoserver_service.workspace_layer_exists(workspace_name, table):
+    if not old_layer and geoserver_service.workspace_layer_exists(workspace_name, table):
         logger.info("Layer '%s' already exists in workspace '%s'", table, workspace_name)
         raise HTTPException(status_code=409, detail="i18nerror.directAccess.layerNameTaken")
 
@@ -112,29 +155,49 @@ async def create_direct_access_dataset(
         raise HTTPException(status_code=500, detail="Failed to read the table extent")
 
     title = (request.title or "").strip() or table
-    integrity_link = IntegrityLink(
-        integrity_owner=geo_ctx.username,
-        integrity_organization=geo_ctx.organization,
-        source_import_type=ImportType.DIRECT_ACCESS,
-        source_url=source_url,
-        integrity_title=title,
-    )
-    session.add(integrity_link)
-    session.flush()
-    session.refresh(integrity_link)
-
-    try:
-        publish_new_record(
-            metadata_service,
-            console_service,
-            integrity_link,
-            geo_ctx,
-            geoserver_service.build_layer_urls_for_metadata(
-                workspace_name=workspace_name,
-                table_name=table,
-                is_geographic=extent.is_geographic,
-            ),
+    if existing is None:
+        integrity_link = IntegrityLink(
+            integrity_owner=geo_ctx.username,
+            integrity_organization=geo_ctx.organization,
+            source_import_type=ImportType.DIRECT_ACCESS,
+            source_url=source_url,
+            integrity_title=title,
         )
+        session.add(integrity_link)
+        session.flush()
+        session.refresh(integrity_link)
+    else:
+        integrity_link = existing
+        try:
+            DatasetDeletionService(geoserver_service, metadata_service).delete_dataset(
+                integrity_link, session, delete_metadata=False, delete_link=False
+            )
+        except Exception as e:
+            logger.error("Failed to delete the data of %s: %s", integrity_link.id, e, exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to delete the processing DAG")
+        for field in _COPIED_SOURCE_FIELDS:
+            setattr(integrity_link, field, None)
+        integrity_link.schedule_enabled = False
+        integrity_link.source_import_type = ImportType.DIRECT_ACCESS
+        integrity_link.source_url = source_url
+        integrity_link.integrity_title = integrity_link.integrity_title or title
+        # The copied data is gone: the switch is kept even if the publication fails, to be retried
+        session.commit()
+
+    new_record = not integrity_link.metadata_id
+    try:
+        if new_record:
+            publish_new_record(
+                metadata_service,
+                console_service,
+                integrity_link,
+                geo_ctx,
+                geoserver_service.build_layer_urls_for_metadata(
+                    workspace_name=workspace_name,
+                    table_name=table,
+                    is_geographic=extent.is_geographic,
+                ),
+            )
     except Exception as e:
         logger.error(
             "Failed to publish metadata for direct access dataset %s: %s",
@@ -155,6 +218,7 @@ async def create_direct_access_dataset(
             datastore_name=direct_access_datastore_name(request.db_key, schema),
             pg_schema=schema,
             jndi_reference=db.jndi_reference,
+            layer_name=old_layer,
         )
     except Exception as e:
         logger.error(
@@ -163,15 +227,20 @@ async def create_direct_access_dataset(
             e,
             exc_info=True,
         )
-        metadata_service.delete_record(str(integrity_link.metadata_id))
+        if new_record:
+            metadata_service.delete_record(str(integrity_link.metadata_id))
         session.rollback()
         raise HTTPException(status_code=500, detail="Failed to publish the layer to GeoServer")
 
     session.commit()
     session.refresh(integrity_link)
 
+    if existing is not None:
+        _sync_data_sharing_safe(session, integrity_link, geoserver_service, console_service)
+
     logger.info(
-        "Created direct access dataset %s: %s published as %s",
+        "%s direct access dataset %s: %s published as %s",
+        "Created" if existing is None else "Switched to",
         integrity_link.id,
         source_url,
         integrity_link.data_id,

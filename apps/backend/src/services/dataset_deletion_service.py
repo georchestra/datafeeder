@@ -37,6 +37,7 @@ class DatasetDeletionService:
         session: Session,
         delete_layer: bool = True,
         delete_metadata: bool = True,
+        delete_link: bool = True,
     ) -> None:
         """Delete a dataset and all associated resources.
 
@@ -57,6 +58,7 @@ class DatasetDeletionService:
             session: Datafeeder database session for deleting the IntegrityLink row
             delete_layer: Also delete the published data: GeoServer layer and final table
             delete_metadata: Also delete the GeoNetwork record
+            delete_link: Also delete the IntegrityLink (steps 6 and 7), else only its data
 
         Raises:
             Exception: If Airflow DAG deletion fails (other cleanup is skipped)
@@ -96,14 +98,16 @@ class DatasetDeletionService:
         # Step 2: Delete GeoServer layer and its ACL rules (best-effort),
         # first for datasets ingested into a final table
         if delete_layer and integrity_link.final_table_name:
+            parts = integrity_link.parse_data_id()
+            layer_name = parts[1] if parts else integrity_link.final_table_name
             self.geoserver_service.delete_layer(
                 workspace_name=workspace_name,
                 datastore_name=datastore_name,
-                layer_name=integrity_link.final_table_name,
+                layer_name=layer_name,
             )
             self.geoserver_service.delete_layer_acl(
                 workspace_name=workspace_name,
-                layer_name=integrity_link.final_table_name,
+                layer_name=layer_name,
             )
             # Step 3: Drop final data table (best-effort), once its layer is gone
             self._drop_table_safe(get_data_schema(workspace_name), integrity_link.final_table_name)
@@ -158,6 +162,9 @@ class DatasetDeletionService:
                     f"Failed to purge Airflow run history for IntegrityLink {integrity_link.id}: {e}",
                     exc_info=True,
                 )
+
+        if not delete_link:
+            return
 
         # Step 6: Delete IntegrityLink from DB (ON DELETE CASCADE removes IntegrityLinkRule rows)
         integrity_link_id = integrity_link.id

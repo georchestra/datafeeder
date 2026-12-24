@@ -61,10 +61,11 @@ async def publish_table(
     datastore_name: str,
     pg_schema: str,
     jndi_reference: str,
+    layer_name: str | None = None,
 ) -> None:
     """Publish a table in the organization workspace, through a JNDI datastore reading pg_schema
     that is created with the workspace if missing, and set data_id. An existing datastore is never
-    repointed: all its layers rely on it.
+    repointed: all its layers rely on it. The layer is named layer_name, else table_name.
 
     Raises:
         DatastoreSchemaMismatchError: If the datastore reads another schema than pg_schema
@@ -99,8 +100,9 @@ async def publish_table(
         is_geographic=extent.is_geographic,
         bbox=extent.bbox,
         metadata_links=build_metadata_links(integrity_link),
+        layer_name=layer_name,
     )
-    integrity_link.data_id = workspace_name + ":" + table_name
+    integrity_link.data_id = workspace_name + ":" + (layer_name or table_name)
     logger.info(
         f"Created GeoServer layer for IntegrityLink {integrity_link.id}: "
         f"{integrity_link.data_id}, geographic={extent.is_geographic}, bbox={extent.bbox}"
@@ -113,6 +115,7 @@ async def publish_data_db_table(
     final_table_name: str,
     target_schema: str,
     extent: TableExtent,
+    layer_name: str | None = None,
 ) -> None:
     """Publish a final table of the data database in the {workspace}_ds datastore, and set data_id.
 
@@ -128,4 +131,5 @@ async def publish_data_db_table(
         datastore_name=f"{workspace_name}_ds",
         pg_schema=target_schema,
         jndi_reference=DATA_JNDI_REFERENCE,
+        layer_name=layer_name,
     )

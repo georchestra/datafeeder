@@ -45,6 +45,9 @@
       [sourceSchemas]="sourceDatabaseStore.schemas()"
       [initialDatabaseSource]="initialDatabaseSource()"
       [initialApiSource]="initialApiSource()"
+      [defaultDbTitle]="
+        integrityLinkStore.integrityLink()?.integrity_title ?? ''
+      "
       (sourceChanged)="onSourceChanged($event)"
     />
   </div>

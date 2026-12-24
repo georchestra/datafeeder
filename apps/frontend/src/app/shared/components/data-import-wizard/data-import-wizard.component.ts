@@ -585,7 +585,9 @@ export class DataImportWizardComponent {
             db_key: source.dbKey!,
             schema_name: source.dbSchema!.trim(),
             table_name: source.dbTable!.trim(),
-            title: source.dbTitle?.trim() || null
+            title: source.dbTitle?.trim() || null,
+            // An existing dataset switches to direct access, keeping its integrity link
+            integrity_link_id: this.integrityLinkStore.intlinkId()
           }
         }
       )

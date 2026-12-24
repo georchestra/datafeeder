@@ -302,6 +302,11 @@ def dag_success_callback(
 
     workspace_name = integrity_link.integrity_organization.lower()
     is_geographic = False
+    # The layer keeps its name across source changes, so its URLs and record links stay the same
+    layer_name = parts[1] if (parts := integrity_link.parse_data_id()) else final_table_name
+    # Before its first run, a dataset with a layer comes from a direct access or prefilled source
+    if parts and integrity_link.last_retrieval_timestamp is None:
+        geoserver_service.delete_workspace_layer(*parts)
 
     # Create PostgreSQL schema (idempotent) — uses target_schema, not always workspace_name
     try:
@@ -318,7 +323,12 @@ def dag_success_callback(
         is_geographic = extent.is_geographic
         asyncio.run(
             publish_data_db_table(
-                geoserver_service, integrity_link, final_table_name, target_schema, extent
+                geoserver_service,
+                integrity_link,
+                final_table_name,
+                target_schema,
+                extent,
+                layer_name,
             )
         )
     except Exception as e:
@@ -340,7 +350,7 @@ def dag_success_callback(
         try:
             layer_urls = geoserver_service.build_layer_urls_for_metadata(
                 workspace_name=workspace_name,
-                table_name=final_table_name,
+                table_name=layer_name,
                 is_geographic=is_geographic,
             )
             metadata_service.read_schema_from_gn(
